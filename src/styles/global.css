@@ -11,6 +11,11 @@
   --surface: #0b120d;
   --deep: #060906;
   --dim: #40794a;
+  /* The homelab figure reads the layers the rest of the site already uses, so
+     it takes both themes with no second palette. */
+  --homelab-tile-bg: var(--surface);
+  --homelab-tile-border: var(--border);
+  --homelab-wire: var(--dim);
   /* Space under a panel heading. */
   --heading-gap: 0.75rem;
   --heading-gap-tight: 0.5625rem;
@@ -245,3 +250,8 @@ main > [data-panel='projects']:not([hidden]) {
    the two rows leave. The router writes one of these between every pair of rows
    it measures. */
 .row-rule { position: absolute; left: var(--rule-inset); right: var(--rule-inset); height: 1px; pointer-events: none; background: var(--border); }
+
+/* The figure draws its own wires, and a node built by a script carries none of
+   the attributes a scoped rule needs, so the stroke is named here. */
+.homelab-wires line,
+.homelab-wires path { stroke: var(--homelab-wire); stroke-width: 1; }

@@ -92,3 +92,24 @@ test('a homelab hash with an unknown kind reaches the 404 panel', async ({ page 
   await expect(page.locator('#panel-not-found')).toBeVisible();
   await expect(rootLevel(page)).toBeHidden();
 });
+
+test('the view fits the panel at 1280 x 720', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/#homelab');
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});
+
+test('at 390px the view is a list and nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto('/#homelab/group/human-interface-devices');
+
+  await expect(shown(page).locator('[data-homelab-nodes]')).toHaveCSS('position', 'static');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});

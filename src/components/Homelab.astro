@@ -190,9 +190,11 @@ const kindFor = (level, node) =>
     flex-direction: column;
     gap: 0.25rem;
     padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border);
+    border: 1px solid var(--homelab-tile-border);
+    background: var(--homelab-tile-bg);
     color: var(--text);
     text-decoration: none;
+    overflow-wrap: anywhere;
   }
 
   .tile-name {
@@ -206,8 +208,9 @@ const kindFor = (level, node) =>
 
   .homelab-detail {
     margin-top: 0.75rem;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--homelab-tile-border);
     padding-top: 0.5rem;
+    overflow-wrap: anywhere;
   }
 
   .homelab-facts {
@@ -247,5 +250,22 @@ const kindFor = (level, node) =>
   .homelab-body {
     margin: 0.5rem 0 0;
     font-size: 1rem;
+  }
+
+  /* The script writes a box for every tile as soon as the figure arrives, and
+     the media query alone decides whether that box is used. So one document
+     serves the list and the figure, and a resize needs no script and no second
+     request. */
+  @media (min-width: 1150px) {
+    [data-figure='positioned'] .homelab-nodes {
+      display: block;
+      position: relative;
+      height: 24rem;
+      margin: 0;
+    }
+
+    [data-figure='positioned'] .homelab-nodes > li[data-node-id] {
+      position: absolute;
+    }
   }
 </style>
