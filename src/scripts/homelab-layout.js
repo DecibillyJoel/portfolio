@@ -85,7 +85,7 @@ function columnWidths(nodes, need, width) {
     : base.map((one) => (one * free) / total);
 
   const min = nodes.map((node) => need.get(node.id) || 0);
-  out = out.map((one, i) => Math.max(Math.round(one), Math.round(min[i])));
+  out = out.map((one, i) => Math.max(roundPixel(one), roundPixel(min[i])));
   const over = sum(out) - free;
   if (over > 0) {
     const slack = sum(out.map((one, i) => Math.max(0, one - min[i])));
@@ -115,8 +115,8 @@ function columns(nodes, boxCount, departLeft, departRight, arrivalLeft, arrivalR
   let x = LAYOUT.pageInset;
   nodes.forEach((node, i) => {
     const id = node.id;
-    const s = Math.round(sizes[i]);
-    const x0 = Math.round(x);
+    const s = roundPixel(sizes[i]);
+    const x0 = roundPixel(x);
     const [depL, depR] = chanCounts(id, boxCount, departLeft, departRight);
     const a = depL + (arrivalLeft.get(id) || 0);
     const b = depR + (arrivalRight.get(id) || 0);
@@ -124,7 +124,7 @@ function columns(nodes, boxCount, departLeft, departRight, arrivalLeft, arrivalR
     const rs = LAYOUT.bus + LAYOUT.channel * b + LAYOUT.clear;
     const il = x0 + ls;
     const ir = x0 + s - rs;
-    const mid = Math.round(x0 + s / 2);
+    const mid = roundPixel(x0 + s / 2);
     const split = (mid - LAYOUT.gutter / 2 - il) >= LAYOUT.minHalf
       && (ir - (mid + LAYOUT.gutter / 2)) >= LAYOUT.minHalf;
     cols.set(id, {
@@ -415,6 +415,6 @@ export function layoutLevel(level, frame) {
   }
 
   return {
-    height, tileFloor, tiles, boxes, parts: mergeVerticals(drawn), arrows, corridors,
+    height, tileFloor, tiles, boxes, segments: drawn, parts: mergeVerticals(drawn), arrows, corridors,
   };
 }
