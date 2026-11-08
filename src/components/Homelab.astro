@@ -93,9 +93,21 @@ const kindFor = (level, node) =>
                   <>
                     <dt>CARRIES</dt>
                     <dd>{level.node.carries}</dd>
+                    <dt>ENDS AT</dt>
+                    <dd class="homelab-links">
+                      <a href={deviceHref(level.node.from.device)}>{level.node.fromNode.name}</a>
+                      <a href={deviceHref(level.node.to.device)}>{level.node.toNode.name}</a>
+                    </dd>
                   </>
                 )}
               </dl>
+              {level.kind === 'device' && level.node.children.length > 0 && (
+                <p class="homelab-parts">
+                  {level.node.children.map((child) => (
+                    <a href={deviceHref(child.id)}>{child.name}</a>
+                  ))}
+                </p>
+              )}
               {level.kind === 'device' && level.node.specs.length > 0 && (
                 <ul class="homelab-specs">
                   {level.node.specs.map((spec) => (
@@ -111,6 +123,12 @@ const kindFor = (level, node) =>
     </div>
   </div>
 </div>
+
+<script>
+  import { initHomelabView } from '../scripts/homelab-loader.js';
+
+  initHomelabView();
+</script>
 
 <style>
   .homelab {
@@ -207,6 +225,17 @@ const kindFor = (level, node) =>
   .homelab-facts dd {
     margin: 0 0.75rem 0 0;
     font-size: 1rem;
+  }
+
+  .homelab-links,
+  .homelab-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .homelab-parts {
+    margin: 0.5rem 0 0;
   }
 
   .homelab-specs {

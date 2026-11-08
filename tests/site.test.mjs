@@ -458,8 +458,10 @@ test('the homelab view mounts every group, device and wire as a link', () => {
 
 test('the homelab figure holds one wire layer, one status line, and the approved copy', () => {
   const html = readIndex();
-  assert.equal((html.match(/data-homelab-status/g) || []).length, 1);
-  assert.equal((html.match(/data-homelab-figure/g) || []).length, 1);
+  // The inlined client script names these attributes too, so each count asks
+  // for the element, not for the bare word.
+  assert.equal((html.match(/<p[^>]*data-homelab-status/g) || []).length, 1);
+  assert.equal((html.match(/<div[^>]*data-homelab-figure/g) || []).length, 1);
   assert.equal((html.match(/<svg[^>]*data-homelab-wires[^>]*aria-hidden="true"[^>]*>/g) || []).length, 1);
   assert.match(html, /role="status"[^>]*data-homelab-status/, 'the status line announces politely');
   assert.match(html, />HOMELAB</);

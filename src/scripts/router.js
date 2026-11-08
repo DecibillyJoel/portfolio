@@ -5,6 +5,11 @@ import { initScrollFocus } from './scroll.js';
 
 const NOT_FOUND_PANEL = 'not-found';
 
+// A homelab hash names one level of the homelab figure. The kind is part of the
+// address, so a device can never be read as a group. Any other tail is not a
+// homelab address, so it falls through to the 404 view like any unknown hash.
+const HOMELAB_HASH = /^homelab(?:\/(group|device|wire)\/[a-z0-9-]+)?$/;
+
 export function initRouter(root = document) {
   const tabs = initTabs(root);
   const projects = initProjects(root);
@@ -93,19 +98,32 @@ export function initRouter(root = document) {
     document.title = `404 - ${defaultTitle}`;
   }
 
+  // Every settled route is announced once, so a panel that holds several levels
+  // inside one hash can place itself without reading the address bar. The name
+  // is the raw hash, so the listener sees the level and not just the project.
+  function viewChanged(name) {
+    root.dispatchEvent(new CustomEvent('viewchange', { detail: { name } }));
+  }
+
   function route() {
     const name = window.location.hash.replace(/^#/, '');
     if (ignoredHashes.has(name)) return;
-    if (tabRoutes.has(name) || projectRoutes.has(name)) {
-      apply(name);
+    // A homelab hash opens the homelab project whichever level it names, and
+    // the homelab script settles the level from the same hash.
+    const target = HOMELAB_HASH.test(name) ? 'homelab' : name;
+    if (tabRoutes.has(target) || projectRoutes.has(target)) {
+      apply(target);
+      viewChanged(name);
       return;
     }
     if (name) {
       showNotFound();
+      viewChanged(name);
       return;
     }
     window.history.replaceState(null, '', `#${defaultHash}`);
     apply(defaultHash);
+    viewChanged(defaultHash);
   }
 
   // Links activate with Enter natively. Space is not native for links, so

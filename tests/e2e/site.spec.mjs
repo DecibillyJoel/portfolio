@@ -588,9 +588,18 @@ test('an unknown path returns a 404 page with links back to the views', async ({
   await expect(page.locator('iframe')).toHaveCount(0);
 
   const links = page.locator('.routes a');
-  await expect(links).toHaveCount(7);
+  await expect(links).toHaveCount(8);
   const hrefs = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
-  expect(hrefs).toEqual(['/#about', '/#projects', '/#certs', '/#portfolio', '/#radio', '/#game', '/#audio']);
+  expect(hrefs).toEqual([
+    '/#about',
+    '/#projects',
+    '/#certs',
+    '/#portfolio',
+    '/#radio',
+    '/#game',
+    '/#audio',
+    '/#homelab',
+  ]);
 
   await page.locator('.routes a', { hasText: 'Projects' }).click();
   await expect(page).toHaveURL(/#projects$/);
@@ -633,9 +642,18 @@ test('the 404 view links back to every live view without a reload', async ({ pag
   await expect(panel(page, 'not-found')).toBeVisible();
 
   const links = page.locator('#panel-not-found .routes a');
-  await expect(links).toHaveCount(7);
+  await expect(links).toHaveCount(8);
   const hrefs = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
-  expect(hrefs).toEqual(['#about', '#projects', '#certs', '#portfolio', '#radio', '#game', '#audio']);
+  expect(hrefs).toEqual([
+    '#about',
+    '#projects',
+    '#certs',
+    '#portfolio',
+    '#radio',
+    '#game',
+    '#audio',
+    '#homelab',
+  ]);
 
   await page.locator('#panel-not-found .routes a', { hasText: 'Certifications' }).click();
   await expect(page).toHaveURL(/#certs$/);
@@ -1343,9 +1361,9 @@ test('a single row of sub-tabs keeps its hairline between every pair', async ({ 
   }));
 
   expect(marks.wrapped).toBeNull();
-  expect(marks.items.map((m) => m.rowEnd)).toEqual([null, null, null, null]);
+  expect(marks.items.map((m) => m.rowEnd)).toEqual([null, null, null, null, null]);
   // Every item but the last keeps a hairline, since no item here ends a row.
-  expect(marks.items.slice(0, -1).map((m) => m.hairline)).toEqual(['block', 'block', 'block']);
+  expect(marks.items.slice(0, -1).map((m) => m.hairline)).toEqual(['block', 'block', 'block', 'block']);
 });
 
 test('a wrapped bar draws a rule between its rows and drops the hairline at a row end', async ({ page }) => {
@@ -1373,7 +1391,7 @@ test('a wrapped bar draws a rule between its rows and drops the hairline at a ro
 
 test('the sub-tabs draw a rule per wrapped row and end each row without a hairline', async ({ page }) => {
   await blockEmbed(page);
-  // Narrow enough that four sub-tabs cannot share one line.
+  // Narrow enough that five sub-tabs cannot share one line.
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto('/#projects');
 
@@ -1391,7 +1409,7 @@ test('the sub-tabs draw a rule per wrapped row and end each row without a hairli
   // Every row but the last ends without a hairline, and every item still sits
   // in the list the keyboard walks.
   await expect(page.locator('.sub-tabs a[data-row-end]')).toHaveCount(rows.lines - 1);
-  await expect(page.locator('.sub-tabs a[role="tab"]')).toHaveCount(4);
+  await expect(page.locator('.sub-tabs a[role="tab"]')).toHaveCount(5);
 });
 
 test('a view takes a focus stop only while it can scroll', async ({ page }) => {
