@@ -17,6 +17,15 @@ const groupHref = (id) => `#homelab/group/${id}`;
 const deviceHref = (id) => `#homelab/device/${id}`;
 const wireHref = (id) => `#homelab/wire/${id}`;
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+// A group's order on the root level is the `order` of its record. The drawing
+// reads it back from every tile and every connection row, so the markup carries
+// it rather than a literal.
+const groupOrder = {};
+for (const group of tree.levels[0].nodes) groupOrder[group.id] = group.order;
+const groupOf = (id) => groupOrder[id] ?? '';
+// A device level draws the device itself as its first tile, ahead of its
+// connection boxes. Every other level draws the nodes it holds.
+const tilesFor = (level) => (level.kind === 'device' ? [level.node] : level.nodes);
 const linkFor = (level, id) => (level.kind === 'root' ? groupHref(id) : deviceHref(id));
 const kindFor = (level, node) =>
   (level.kind === 'root' ? count(node.nodes.length, 'device', 'devices') : node.kind).toUpperCase();
@@ -43,13 +52,14 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
         >
           <h3 class="homelab-heading" data-level-heading tabindex="-1">{levelHeading(level)}</h3>
           {level.kind === 'group' && <p class="homelab-summary">{level.node.summary}</p>}
-          {level.kind !== 'device' && level.nodes.length > 0 && (
+          {tilesFor(level).length > 0 && (
             <ul class="homelab-nodes" data-homelab-nodes>
-              {level.nodes.map((node) => (
+              {tilesFor(level).map((node) => (
                 <HomelabTile
                   node={node}
                   href={linkFor(level, node.id)}
                   label={kindFor(level, node)}
+                  group={groupOf(node.group)}
                   nest={level.kind !== 'wire'}
                 />
               ))}
@@ -63,6 +73,10 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
                   data-wire-id={wire.id}
                   data-wire-from={wire.from.device}
                   data-wire-to={wire.to.device}
+                  data-wire-kind={wireType(wire.kind)}
+                  data-wire-carries={wire.carries}
+                  data-wire-from-group={groupOf(wire.fromNode.group)}
+                  data-wire-to-group={groupOf(wire.toNode.group)}
                 >
                   <a class="tile" href={wireHref(wire.id)}>
                     <span class="tile-name">{wire.name}</span>
@@ -122,13 +136,6 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
                   </>
                 )}
               </dl>
-              {level.kind === 'device' && level.node.children.length > 0 && (
-                <p class="homelab-parts" data-homelab-parts>
-                  {level.node.children.map((child) => (
-                    <a href={deviceHref(child.id)}>{child.name}</a>
-                  ))}
-                </p>
-              )}
               {level.kind === 'device' && level.node.specs.length > 0 && (
                 <ul class="homelab-specs">
                   {level.node.specs.map((spec) => (
@@ -277,15 +284,10 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
     font-size: 1rem;
   }
 
-  .homelab-links,
-  .homelab-parts {
+  .homelab-links {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-  }
-
-  .homelab-parts {
-    margin: 0.5rem 0 0;
   }
 
   .homelab-end {

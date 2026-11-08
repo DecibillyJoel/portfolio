@@ -6,28 +6,31 @@ interface Props {
   node: { id: string; name: string; weight: number; children?: any[] };
   href: string;
   label: string;
+  // The order of the group that holds the tile. The drawing reads it back.
+  group: string | number;
   // A wire level shows where the two ends sit, so it draws flat tiles.
   nest?: boolean;
 }
 
-const { node, href, label, nest = true } = Astro.props;
+const { node, href, label, group, nest = true } = Astro.props;
 // A group node holds its devices on `nodes`, not `children`, so a group tile has
 // no parts to render.
 const parts = nest ? node.children ?? [] : [];
 ---
 
-<li class="tile-item" data-node-id={node.id} data-node-weight={node.weight}>
+<li class="tile-item" data-node-id={node.id} data-node-weight={node.weight} data-node-group={group}>
   <a class="tile" href={href}>
     <span class="tile-name">{node.name}</span>
     <span class="tile-kind">{label}</span>
   </a>
   {parts.length > 0 && (
-    <ul data-node-children>
+    <ul data-node-children data-homelab-parts>
       {parts.map((child) => (
         <Astro.self
           node={child}
           href={`#homelab/device/${child.id}`}
           label={child.kind.toUpperCase()}
+          group={group}
         />
       ))}
     </ul>

@@ -462,8 +462,17 @@ test('the homelab view mounts every group, device and wire as a link', () => {
   for (const id of devices) assert.match(html, new RegExp(`data-node-id="${id}"`), `missing the tile for device ${id}`);
   for (const id of wires) assert.match(html, new RegExp(`data-wire-id="${id}"`), `missing wire ${id}`);
 
-  // One tile per group and per device, plus one tile per endpoint on a wire level.
-  assert.equal((html.match(/data-node-id="/g) || []).length, groups.length + devices.length + 2 * wires.length);
+  // A part is a device record too, so the shapes that draw it are counted apart.
+  const parts = devices.filter((id) =>
+    /^parent:/m.test(readFileSync(join(HOMELAB_CONTENT, 'homelab-devices', `${id}.md`), 'utf8')),
+  );
+  // One tile per group, one per device on its group level, one per part nested
+  // there, one per device page and one per part nested in it, plus one tile per
+  // endpoint on a wire level.
+  assert.equal(
+    (html.match(/data-node-id="/g) || []).length,
+    groups.length + 2 * devices.length + parts.length + 2 * wires.length,
+  );
 
   const levels = html.match(/<section[^>]*data-homelab-level[^>]*>/g) || [];
   assert.equal(levels.length, 1 + groups.length + devices.length + wires.length, 'one level per record, plus the root');
@@ -471,6 +480,14 @@ test('the homelab view mounts every group, device and wire as a link', () => {
     if (level.includes('data-level-kind="root"')) assert.doesNotMatch(level, /\shidden/, 'the root level starts visible');
     else assert.match(level, /\shidden/, `${level} must start hidden`);
   }
+});
+
+test('every tile and every connection carries the records the drawing reads', () => {
+  const html = readIndex();
+
+  assert.match(html, /data-node-id="monitor"[^>]*data-node-weight="3"[^>]*data-node-group="10"/);
+  assert.match(html, /data-wire-id="oculink-cable"[^>]*data-wire-kind="Cable"[^>]*data-wire-carries="PCIe"/);
+  assert.match(html, /data-wire-id="oculink-cable"[^>]*data-wire-from-group="30"[^>]*data-wire-to-group="20"/);
 });
 
 test('the homelab figure holds one wire layer, one status line, and the approved copy', () => {
@@ -485,6 +502,20 @@ test('the homelab figure holds one wire layer, one status line, and the approved
   assert.match(html, /the gear on and around my desk, and how it connects/);
   assert.match(html, /Three groups: human interface devices, system interface devices, and system components\./);
   assert.match(html, /Each connection opens on its own, and each connection links to the device at its other end\./);
+});
+
+// A device page draws the device itself as one tile, with its parts inside it.
+// The level element already carries the device id, so the page is read from
+// there rather than from an id the markup never had.
+test('a device page draws the device itself as its one tile', () => {
+  const html = readIndex();
+  const page = html.match(
+    /<section[^>]*data-homelab-level[^>]*data-level-kind="device"[^>]*data-level-id="um890-pro"[\s\S]*?(?=<section|$)/,
+  )?.[0];
+  assert.ok(page, 'the device page is one level');
+
+  assert.match(page, /data-node-id="um890-pro"[^>]*>[\s\S]*?<a class="tile" href="#homelab\/device\/um890-pro"/);
+  assert.match(page, /data-node-id="um890-pro"[\s\S]*?data-node-children/);
 });
 
 // A part belongs to the device that holds it. The part is a tile inside its
@@ -505,9 +536,11 @@ test('a device that holds parts nests them inside its own tile', () => {
   );
   assert.deepEqual(parts.sort(), ['oculink-adapter', 'um890-pro-ram', 'um890-pro-storage']);
 
-  // Nesting moves a part, it never duplicates one.
+  // A part shows in three shapes and no more: nested in its parent on the group
+  // level, nested in its parent on the parent's own page, and as the one tile of
+  // its own page.
   for (const id of parts) {
-    assert.equal((html.match(new RegExp(`data-node-id="${id}"`, 'g')) || []).length, 1, id);
+    assert.equal((html.match(new RegExp(`data-node-id="${id}"`, 'g')) || []).length, 3, id);
   }
 });
 
