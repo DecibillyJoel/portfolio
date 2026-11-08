@@ -1,8 +1,8 @@
 // The homelab figure lays out a level in three bands: a tile per node across the
-// top, a box per connection under it, and the corridors that carry the lines
-// belong to Task 2. This module is pure arithmetic with no DOM and no imports,
-// so the drawing is testable without a browser. Every edge it returns is meant to
-// be applied as a whole pixel of left, top, width or height.
+// top, a box per connection under it, and the thin corridors that carry the runs
+// below them. This module is pure arithmetic with no DOM and no imports, so the
+// drawing is testable without a browser. Every edge it returns is meant to be
+// applied as a whole pixel of left, top, width or height.
 
 export const LAYOUT = Object.freeze({
   pageInset: 16,
@@ -28,6 +28,7 @@ export const LAYOUT = Object.freeze({
   edge: 4,
   arrowIn: 8,
   arrowOut: 10,
+  arrowHalf: 4,
   charWidth: 8.4,
   charName: 9.6,
 });
@@ -151,6 +152,55 @@ function columns(nodes, boxCount, departLeft, departRight, arrivalLeft, arrivalR
   return cols;
 }
 
+// Two x-ranges overlap when they share more than one point, so two runs that
+// only touch at an end may share a corridor.
+function spansOverlap(a, b) {
+  return Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 1e-6;
+}
+
+// A box top is a whole pixel. The right half of a split column hangs half a
+// lane lower, so a top can land on an exact half. The reference geometry was
+// measured with python's round(), which breaks that tie toward the even pixel,
+// so this does the same. Math.round() would break it upward and move one
+// measured level by one pixel.
+function roundPixel(value) {
+  const floor = Math.floor(value);
+  const rest = value - floor;
+  if (rest < 0.5) return floor;
+  if (rest > 0.5) return floor + 1;
+  return floor % 2 === 0 ? floor : floor + 1;
+}
+
+// The drawn verticals merge by their x and their part, so the ports of one
+// column and the arrivals on its channels are one drawn line each. A gap keeps
+// them apart. The horizontals are returned as they are.
+function mergeVerticals(parts) {
+  const across = parts.filter((part) => part.x1 !== part.x2);
+  const groups = new Map();
+  for (const part of parts) {
+    if (part.x1 !== part.x2) continue;
+    const key = `${part.x1}\0${part.part}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(part);
+  }
+  const along = [];
+  for (const group of groups.values()) {
+    group.sort((a, b) => Math.min(a.y1, a.y2) - Math.min(b.y1, b.y2));
+    let current = { ...group[0] };
+    for (const part of group.slice(1)) {
+      const low = Math.min(part.y1, part.y2);
+      if (low <= Math.max(current.y1, current.y2) + 0.5) {
+        current.y2 = Math.max(current.y1, current.y2, Math.max(part.y1, part.y2));
+      } else {
+        along.push(current);
+        current = { ...part };
+      }
+    }
+    along.push(current);
+  }
+  return [...across, ...along];
+}
+
 export function layoutLevel(level, frame) {
   const width = frame.width;
   const tileFloor = frame.tileFloor === undefined
@@ -170,11 +220,20 @@ export function layoutLevel(level, frame) {
     if (owner === null) continue;
     const peer = record.from === owner ? record.to : record.from;
     const onPeer = index.has(peer);
-    // Task 2 adds the group lean. Until then a peer elsewhere is guessed from
-    // the owner's column, which is all an off-level wire needs to leave a side.
-    const left = onPeer
-      ? index.get(peer) < index.get(owner)
-      : index.get(owner) < (order.length - 1) / 2;
+    // The lean rule. A peer on the level sits left when its column is lower. A
+    // peer in another group sits left when its group order on the root level is
+    // lower, so the arrow points the way the tour goes next. An unknown group
+    // order falls back to the side of the owner's own column.
+    let left;
+    if (onPeer) {
+      left = index.get(peer) < index.get(owner);
+    } else {
+      const peerGroup = record.from === owner ? record.toGroup : record.fromGroup;
+      const ownerGroup = record.from === owner ? record.fromGroup : record.toGroup;
+      left = peerGroup != null && ownerGroup != null && peerGroup !== ownerGroup
+        ? peerGroup < ownerGroup
+        : index.get(owner) < (order.length - 1) / 2;
+    }
     jobs.push({
       id: record.id,
       name: record.name,
@@ -190,14 +249,19 @@ export function layoutLevel(level, frame) {
   const boxCount = new Map();
   const departLeft = new Map();
   const departRight = new Map();
+  const arrivalLeft = new Map();
+  const arrivalRight = new Map();
   const bump = (map, id) => map.set(id, (map.get(id) || 0) + 1);
   for (const job of jobs) {
     bump(boxCount, job.owner);
     bump(job.left ? departLeft : departRight, job.owner);
   }
-  // Task 1 has no arrival data: a line into a peer is Task 2. The columns carry
-  // the departures only.
-  const cols = columns(nodes, boxCount, departLeft, departRight, new Map(), new Map(), width);
+  // A line that arrives at a peer on this level costs a channel of its own, on
+  // the side it comes from, so an arrival never lands on the port line.
+  for (const job of jobs) {
+    if (job.onPeer) bump(job.left ? arrivalLeft : arrivalRight, job.peer);
+  }
+  const cols = columns(nodes, boxCount, departLeft, departRight, arrivalLeft, arrivalRight, width);
 
   // In a split column the boxes alternate between the two halves, so two share a
   // lane and the right half hangs half a lane lower. In a plain column they
@@ -245,22 +309,50 @@ export function layoutLevel(level, frame) {
   }
 
   // A level with no connection keeps the room of one box band, so the answer
-  // never changes shape and Task 2 can grow the corridors into it.
+  // never changes shape. The corridor packing below starts under that band.
   const lines = jobs.length ? Math.max(...jobs.map((job) => job.lines.length)) : 1;
   const boxHeight = LAYOUT.padTop + LAYOUT.lineHeight * lines + LAYOUT.padTop - 3;
   const pitch = boxHeight + LAYOUT.laneGap;
   const y0 = tileFloor + 10 + boxHeight / 2;
-  for (const job of jobs) job.y = y0 + pitch * job.lane + pitch * job.dy;
   // A box is drawn on whole pixels, so its top is set here and every line that
-  // leaves it takes that same edge.
+  // leaves it takes that same edge. The lane centre stays inside the module.
   for (const job of jobs) {
-    job.top = Math.round(job.y - boxHeight / 2);
-    job.y = job.top + boxHeight / 2;
+    job.top = roundPixel(y0 + pitch * job.lane + pitch * job.dy - boxHeight / 2);
   }
   const band = jobs.length
     ? Math.max(...jobs.map((job) => job.top + boxHeight))
-    : Math.round(y0 - boxHeight / 2) + boxHeight;
-  const height = band + LAYOUT.runGap + 36;
+    : roundPixel(y0 - boxHeight / 2) + boxHeight;
+  const run0 = band + LAYOUT.runGap;
+
+  // The far end of a run is a channel in the peer's column when the peer is on
+  // this level, and the nearer page edge when it is not.
+  const arrivals = new Map();
+  for (const job of jobs) {
+    if (job.onPeer) {
+      const peer = cols.get(job.peer);
+      const key = `${job.peer}\0${job.left}`;
+      const seen = (arrivals.get(key) || 0) + 1;
+      arrivals.set(key, seen);
+      const base = job.left ? peer.depLeft : peer.depRight;
+      job.target = (job.left ? peer.channelsLeft : peer.channelsRight)[base + seen - 1];
+    } else {
+      job.target = job.left ? LAYOUT.edge : width - LAYOUT.edge;
+    }
+    job.span = [Math.min(job.chan, job.target), Math.max(job.chan, job.target)];
+  }
+
+  // The corridor packing. Widest run first, each takes the smallest corridor
+  // whose spans do not overlap its own, so two runs that do not overlap in x
+  // share one thin band.
+  const occupied = [];
+  for (const job of [...jobs].sort((a, b) => (b.span[1] - b.span[0]) - (a.span[1] - a.span[0]))) {
+    let corridor = 0;
+    while ((occupied[corridor] || []).some((span) => spansOverlap(job.span, span))) corridor += 1;
+    (occupied[corridor] || (occupied[corridor] = [])).push(job.span);
+    job.runY = run0 + corridor * LAYOUT.corridorGap;
+  }
+  const corridors = occupied.length;
+  const height = (corridors ? run0 + (corridors - 1) * LAYOUT.corridorGap : run0) + 36;
 
   const tiles = nodes.map((node) => {
     const c = cols.get(node.id);
@@ -278,11 +370,51 @@ export function layoutLevel(level, frame) {
   const boxes = jobs.map((job) => ({
     id: job.id,
     x: job.x0,
-    y: job.y,
+    y: job.top,
     width: job.width,
     height: boxHeight,
     lines: job.lines,
   }));
 
-  return { height, tileFloor, tiles, boxes, parts: [], arrows: [] };
+  // Every drawn segment of the level before the verticals merge: the entry tap,
+  // the exit stub, jog, drop and run, the arrival riser when the peer is on the
+  // level, and the one port line per box.
+  const drawn = [];
+  for (const job of jobs) {
+    const top = job.top;
+    const tapEnd = job.x0 - LAYOUT.arrowIn;
+    if (tapEnd - job.bus > 0.5) {
+      drawn.push({
+        wire: job.id, part: 'tap', x1: job.bus, y1: top + LAYOUT.tapLift, x2: tapEnd, y2: top + LAYOUT.tapLift,
+      });
+    }
+    const ex = job.left ? job.x0 + LAYOUT.side : job.x1 - LAYOUT.side;
+    drawn.push({ wire: job.id, part: 'wire', x1: ex, y1: top + boxHeight, x2: ex, y2: top + boxHeight + LAYOUT.stub });
+    drawn.push({ wire: job.id, part: 'wire', x1: ex, y1: top + boxHeight + LAYOUT.stub, x2: job.chan, y2: top + boxHeight + LAYOUT.stub });
+    drawn.push({ wire: job.id, part: 'wire', x1: job.chan, y1: top + boxHeight + LAYOUT.stub, x2: job.chan, y2: job.runY });
+    drawn.push({ wire: job.id, part: 'wire', x1: job.chan, y1: job.runY, x2: job.target, y2: job.runY });
+    if (job.onPeer) {
+      drawn.push({ wire: job.id, part: 'wire', x1: job.target, y1: tileFloor + LAYOUT.arrowOut, x2: job.target, y2: job.runY });
+    }
+  }
+  for (const job of jobs) {
+    drawn.push({ wire: job.id, part: 'port', x1: job.bus, y1: tileFloor, x2: job.bus, y2: job.top + LAYOUT.tapLift });
+  }
+
+  // An entry always points into the left edge of its box. An exit that leaves
+  // the level points at the nearer page edge, and one that arrives on the level
+  // points up into the peer's tile.
+  const arrows = [];
+  for (const job of jobs) {
+    arrows.push({
+      wire: job.id, part: 'arrow-in', tip: { x: job.x0, y: job.top + LAYOUT.tapLift }, dir: 'right', length: LAYOUT.arrowIn,
+    });
+    arrows.push(job.onPeer
+      ? { wire: job.id, part: 'arrow-out', tip: { x: job.target, y: tileFloor }, dir: 'up', length: LAYOUT.arrowOut }
+      : { wire: job.id, part: 'arrow-out', tip: { x: job.target, y: job.runY }, dir: job.left ? 'left' : 'right', length: LAYOUT.arrowOut });
+  }
+
+  return {
+    height, tileFloor, tiles, boxes, parts: mergeVerticals(drawn), arrows, corridors,
+  };
 }
