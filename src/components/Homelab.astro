@@ -267,6 +267,10 @@ const kindFor = (level, node) =>
 
     [data-figure='positioned'] .homelab-nodes > li[data-node-id] {
       position: absolute;
+      left: var(--tile-x);
+      top: var(--tile-y);
+      width: var(--tile-w);
+      height: var(--tile-h);
     }
   }
 </style>

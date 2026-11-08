@@ -254,4 +254,4 @@ main > [data-panel='projects']:not([hidden]) {
 /* The figure draws its own wires, and a node built by a script carries none of
    the attributes a scoped rule needs, so the stroke is named here. */
 .homelab-wires line,
-.homelab-wires path { stroke: var(--homelab-wire); stroke-width: 1; }
+.homelab-wires path { fill: none; stroke: var(--homelab-wire); stroke-width: 1; }
