@@ -1,0 +1,44 @@
+import { defineCollection, reference, z } from 'astro:content';
+import { glob } from 'astro/loaders';
+
+const group = z.object({
+  name: z.string(),
+  summary: z.string(),
+  order: z.number(),
+});
+
+const device = z.object({
+  name: z.string(),
+  group: reference('homelabGroups'),
+  parent: reference('homelabDevices').optional(),
+  kind: z.string(),
+  role: z.string(),
+  model: z.string().optional(),
+  image: z.string().optional(), // image() arrives with the photos; a path keeps the schema stable
+  specs: z.array(z.string()).default([]),
+  weight: z.number().default(1),
+  order: z.number(),
+});
+
+const wire = z.object({
+  name: z.string(),
+  from: z.object({ device: reference('homelabDevices'), port: z.string() }),
+  to: z.object({ device: reference('homelabDevices'), port: z.string() }),
+  carries: z.string(),
+  order: z.number(),
+});
+
+export const collections = {
+  homelabGroups: defineCollection({
+    loader: glob({ pattern: '**/*.md', base: './src/content/homelab-groups' }),
+    schema: group,
+  }),
+  homelabDevices: defineCollection({
+    loader: glob({ pattern: '**/*.md', base: './src/content/homelab-devices' }),
+    schema: device,
+  }),
+  homelabWires: defineCollection({
+    loader: glob({ pattern: '**/*.md', base: './src/content/homelab-wires' }),
+    schema: wire,
+  }),
+};
