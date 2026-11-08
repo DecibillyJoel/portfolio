@@ -1,6 +1,6 @@
 // The homelab figure holds every level in the document and shows one at a time.
-// This script owns that switch and the status line. The drawing arrives on its
-// own later, so this stays small enough to sit inline with the page.
+// This script owns that switch and the status line. It holds the one dynamic
+// import, which is why it leaves the document and the rest does not.
 
 const KINDS = new Set(['group', 'device', 'wire']);
 
@@ -48,6 +48,37 @@ export function initHomelabView(root = document) {
           (level) => level.dataset.levelKind === wanted.kind && level.dataset.levelId === wanted.id,
         );
 
+  let current = { level: null, message: null };
+  let pending = null;
+  let drawing = null;
+  let figureFailed = false;
+
+  function announce() {
+    if (!status || !current.level) return;
+    if (figureFailed) {
+      status.textContent = 'The figure did not load. The list still works.';
+      return;
+    }
+    status.textContent = current.message ?? report(current.level);
+  }
+
+  function loadFigure() {
+    // The drawing is one separate file. It arrives the first time this view
+    // opens, so a visitor who never opens the homelab never downloads it. There
+    // is no width test: the layout is a style rule, and a window changes size.
+    if (pending) return;
+    if (status) status.textContent = 'Loading the figure.';
+    pending = import('./homelab.js')
+      .then((figure) => {
+        drawing = figure.initHomelabFigure(host);
+      })
+      .then(() => announce())
+      .catch(() => {
+        figureFailed = true;
+        announce();
+      });
+  }
+
   function show(level, message) {
     // A level that hides the element that holds the focus takes that focus away.
     // The heading of the level that replaces it is the next meaningful stop. The
@@ -58,7 +89,12 @@ export function initHomelabView(root = document) {
     );
     for (const other of levels) other.hidden = other !== level;
     if (reclaimed) level.querySelector('[data-level-heading]')?.focus();
-    if (status) status.textContent = message ?? report(level);
+    current = { level, message: message ?? null };
+    announce();
+    loadFigure();
+    // The figure draws the level that is on screen, so a level change is a
+    // redraw. The hook is optional: the figure says whether it drew anything.
+    drawing?.draw?.();
   }
 
   function apply(hash) {

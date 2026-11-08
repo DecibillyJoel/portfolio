@@ -34,13 +34,14 @@ export function readIndex() {
   return readFileSync(join(DIST, 'index.html'), 'utf8');
 }
 
-// Astro inlines the component script while it stays under the inline limit in
-// astro.config.mjs, and writes it to dist/_astro when it grows past it. Read
-// the script from either place.
+// Astro inlines a component script while it stays under the inline limit in
+// astro.config.mjs, and writes it to dist/_astro when it grows past it. The
+// page holds both kinds now, so read both.
 export function readScripts() {
+  const inline = (readIndex().match(/<script[^>]*>[\s\S]*?<\/script>/g) || []).join('\n');
   const dir = join(DIST, '_astro');
-  if (existsSync(dir)) return collect(dir).join('\n');
-  return (readIndex().match(/<script[^>]*>[\s\S]*?<\/script>/g) || []).join('\n');
+  if (existsSync(dir)) return [inline, collect(dir).join('\n')].join('\n');
+  return inline;
 }
 
 test('build emits a static index.html', () => {
@@ -315,12 +316,28 @@ test('a real 404 page ships and points back at every view', () => {
   assert.doesNotMatch(wrangler, /single-page-application/);
 });
 
-test('the critical stylesheet is inlined, so nothing blocks the first render', () => {
+test('the landing page carries one external file, the homelab loader', () => {
   const html = readIndex();
-  assert.doesNotMatch(html, /rel="stylesheet"/);
-  assert.doesNotMatch(html, /\/_astro\//);
+  assert.doesNotMatch(html, /<link[^>]+rel="stylesheet"/);
   assert.match(html, /<style>[\s\S]*--green:/);
-  assert.equal(existsSync(join(DIST, '_astro')), false);
+
+  const refs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(refs.length, 1, 'exactly one external script');
+  // Astro names a component script chunk after the component, so the name is
+  // Homelab.astro_astro_type_script_index_0_lang.<hash>.js. Only the file name
+  // is asserted, not the pattern, so an Astro upgrade can rename it.
+  assert.match(refs[0], /^\/_astro\/[A-Za-z0-9_.-]+\.js$/);
+  // The router stays inline. Only the loader, which holds the dynamic import,
+  // leaves the document.
+  assert.match(html, /<script type="module">[^]*hashchange/, 'the router stays inline');
+
+  const files = readdirSync(join(DIST, '_astro'));
+  assert.equal(files.length, 2, 'the loader and the figure chunk, nothing else');
+  const chunk = files.find((f) => f.startsWith('homelab.'));
+  assert.ok(chunk, 'the chunk is a separate file');
+  assert.equal(refs[0], `/_astro/${files.find((f) => f !== chunk)}`, 'the document loads the loader');
+  // The chunk is reachable only through the loader, never from the document.
+  assert.ok(!html.includes(chunk), `${chunk} must not appear in the HTML`);
 });
 
 test('both header marks use the small WebP mark and keep the PNG favicon', () => {
