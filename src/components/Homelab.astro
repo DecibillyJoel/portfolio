@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import { buildHomelabTree } from '../data/homelab.js';
+import HomelabTile from './HomelabTile.astro';
 
 // The records live in markdown, one file per group, device and wire. This runs
 // at build time, so the whole tree reaches the page as plain markup and no
@@ -11,10 +12,7 @@ const tree = buildHomelabTree({
   wires: await getCollection('homelabWires'),
 });
 
-const ROOT_HEADING = 'Groups';
-
-const levelHeading = (level) =>
-  (level.kind === 'root' ? ROOT_HEADING : level.heading).toUpperCase();
+const levelHeading = (level) => level.heading.toUpperCase();
 const groupHref = (id) => `#homelab/group/${id}`;
 const deviceHref = (id) => `#homelab/device/${id}`;
 const wireHref = (id) => `#homelab/wire/${id}`;
@@ -35,24 +33,20 @@ const kindFor = (level, node) =>
           data-homelab-level
           data-level-kind={level.kind}
           data-level-id={level.id ?? undefined}
-          data-level-name={level.kind === 'root' ? ROOT_HEADING : level.heading}
+          data-level-name={level.heading}
           hidden={level.kind !== 'root'}
         >
           <h3 class="homelab-heading" data-level-heading tabindex="-1">{levelHeading(level)}</h3>
           {level.kind === 'group' && <p class="homelab-summary">{level.node.summary}</p>}
-          {level.nodes.length > 0 && (
-            <ul
-              class="homelab-nodes"
-              data-homelab-nodes
-              data-node-children={level.kind === 'device' ? '' : undefined}
-            >
+          {level.kind !== 'device' && level.nodes.length > 0 && (
+            <ul class="homelab-nodes" data-homelab-nodes>
               {level.nodes.map((node) => (
-                <li class="tile-item" data-node-id={node.id} data-node-weight={node.weight}>
-                  <a class="tile" href={linkFor(level, node.id)}>
-                    <span class="tile-name">{node.name}</span>
-                    <span class="tile-kind">{kindFor(level, node)}</span>
-                  </a>
-                </li>
+                <HomelabTile
+                  node={node}
+                  href={linkFor(level, node.id)}
+                  label={kindFor(level, node)}
+                  nest={level.kind !== 'wire'}
+                />
               ))}
             </ul>
           )}
@@ -96,14 +90,20 @@ const kindFor = (level, node) =>
                     <dd>{level.node.carries}</dd>
                     <dt>ENDS AT</dt>
                     <dd class="homelab-links">
-                      <a href={deviceHref(level.node.from.device)}>{level.node.fromNode.name}</a>
-                      <a href={deviceHref(level.node.to.device)}>{level.node.toNode.name}</a>
+                      <span class="homelab-end">
+                        <a href={deviceHref(level.node.from.device)}>{level.node.fromNode.name}</a>
+                        <span class="homelab-port">{level.node.from.port}</span>
+                      </span>
+                      <span class="homelab-end">
+                        <a href={deviceHref(level.node.to.device)}>{level.node.toNode.name}</a>
+                        <span class="homelab-port">{level.node.to.port}</span>
+                      </span>
                     </dd>
                   </>
                 )}
               </dl>
               {level.kind === 'device' && level.node.children.length > 0 && (
-                <p class="homelab-parts">
+                <p class="homelab-parts" data-homelab-parts>
                   {level.node.children.map((child) => (
                     <a href={deviceHref(child.id)}>{child.name}</a>
                   ))}
@@ -157,6 +157,9 @@ const kindFor = (level, node) =>
     width: 100%;
     height: 100%;
     pointer-events: none;
+    /* The boxes are written at every width, so the paths are too. The cable
+       layer belongs to the figure alone, and the media query below shows it. */
+    display: none;
   }
 
   .homelab-heading {
@@ -180,6 +183,19 @@ const kindFor = (level, node) =>
     list-style: none;
   }
 
+  /* A device that holds parts shows them inside its own box, so a group level
+     carries the parts of its devices and a device level carries none. */
+  /* The tile markup sits in HomelabTile.astro so a device can render its own
+     parts. These rules therefore reach past this component's scope. */
+  :global([data-node-children]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
   .homelab-wire-list {
     display: flex;
     flex-direction: column;
@@ -189,7 +205,7 @@ const kindFor = (level, node) =>
     list-style: none;
   }
 
-  .tile {
+  :global(.tile) {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -208,11 +224,11 @@ const kindFor = (level, node) =>
     overflow-wrap: anywhere;
   }
 
-  .tile-name {
+  :global(.tile-name) {
     font-size: 1rem;
   }
 
-  .tile-kind {
+  :global(.tile-kind) {
     color: var(--muted);
     font-size: 0.875rem;
   }
@@ -252,6 +268,18 @@ const kindFor = (level, node) =>
     margin: 0.5rem 0 0;
   }
 
+  .homelab-end {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem;
+  }
+
+  .homelab-port {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
   .homelab-specs {
     margin: 0.5rem 0 0;
     padding-left: 1.125rem;
@@ -268,6 +296,10 @@ const kindFor = (level, node) =>
      serves the list and the figure, and a resize needs no script and no second
      request. */
   @media (min-width: 1150px) {
+    [data-figure='positioned'] .homelab-wires {
+      display: block;
+    }
+
     [data-figure='positioned'] .homelab-nodes {
       display: block;
       position: relative;
@@ -277,7 +309,29 @@ const kindFor = (level, node) =>
       margin: 0;
     }
 
-    [data-figure='positioned'] .homelab-nodes > li[data-node-id] {
+    /* A part sits inside the box of the device that holds it. The layout
+       already keeps the top band clear, so the list covers the whole box. */
+    :global([data-figure='positioned'] [data-node-children]) {
+      display: block;
+      position: absolute;
+      inset: 0;
+      margin: 0;
+    }
+
+    /* A tile that holds parts keeps its name in that band and gives the rest of
+       the box to them. The band is one row, so a long name cannot push a part. */
+    :global(
+      [data-figure='positioned'] li[data-node-id]:has(> [data-node-children]) > .tile
+    ) {
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.5rem;
+      height: var(--tile-header, 0);
+      text-align: left;
+    }
+
+    :global([data-figure='positioned'] li[data-node-id]) {
       position: absolute;
       left: var(--tile-x);
       top: var(--tile-y);

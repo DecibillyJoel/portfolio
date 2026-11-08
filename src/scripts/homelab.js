@@ -13,6 +13,9 @@ const MIN_BOX = 72;
 // strip of boxes tall enough for a wrapped name and its kind.
 const FLAT_HEIGHT = 112;
 const NESTED_HEIGHT = 384;
+// A device that holds parts keeps its own name in a band at the top of its box,
+// and its parts take the rest. Without the band the parts would cover the name.
+const HEADER = 40;
 // A tile at weight one is still wide enough for a device name to sit on one or
 // two lines, so a level with more to show gets a taller strip. Squarify keeps
 // the shapes near square, so the area is what decides how a name breaks.
@@ -25,9 +28,57 @@ const positive = (value) => {
 
 // The synthetic root is marked, so it carries no weight of its own and every real
 // node counts as at least one. The total is then exactly the sum of the tiles,
-// and the tiles together fill the box they are given.
+// and the tiles together fill the box they are given. A device that holds parts
+// is sized by them, so a box that holds a box is never the smaller of the two.
 const ROOT_MARK = Symbol('homelab figure root');
-const weightOf = (node) => (node[ROOT_MARK] ? 0 : positive(node.weight));
+const weightOf = (node) =>
+  node[ROOT_MARK] || node.children.length > 0 ? 0 : positive(node.weight);
+
+// A tile's share of a level: its parts carry the weight when it holds any.
+const subtreeWeight = (node) =>
+  node.children.length > 0
+    ? node.children.reduce((sum, child) => sum + subtreeWeight(child), 0)
+    : positive(node.weight);
+
+// The boxes of one level and of every level below it. A level is laid out on
+// its own, so the parts of a device are placed in the part of its box that the
+// name does not use. Only the top level is measured against the minimum: a part
+// sits in the room its device leaves, so the device's own size is what grows.
+function layoutTree(nodes, box, min) {
+  const boxes = layoutNodes(
+    nodes.map((node) => ({ id: node.id, weight: subtreeWeight(node), children: [] })),
+    { width: box.width, height: box.height, min },
+  ).map((one) => ({ ...one, x: one.x + box.x, y: one.y + box.y }));
+
+  for (const one of boxes) {
+    const node = nodes.find((item) => item.id === one.id);
+    if (!node || node.children.length === 0) continue;
+    boxes.push(
+      ...layoutTree(
+        node.children,
+        {
+          x: one.x,
+          y: one.y + HEADER,
+          width: one.width,
+          height: Math.max(one.height - HEADER, 0),
+        },
+        min,
+      ),
+    );
+  }
+
+  return boxes;
+}
+
+// The tile that holds a tile, by id. A part is measured from the box of the
+// device that holds it, so the figure needs this map.
+function parentIds(nodes, map = new Map(), parent = null) {
+  for (const node of nodes) {
+    map.set(node.id, parent);
+    parentIds(node.children, map, node.id);
+  }
+  return map;
+}
 
 export function layoutNodes(nodes, { width, height, min = 0 }) {
   if (nodes.length === 0 || !(width > 0) || !(height > 0)) return [];
@@ -92,31 +143,43 @@ export function initHomelabFigure(root = document) {
 
     const nodes = readNodes(list);
     const nested = nodes.some((node) => node.children.length > 0);
-    const total = nodes.reduce((sum, node) => sum + positive(node.weight), 0);
+    const total = nodes.reduce((sum, node) => sum + subtreeWeight(node), 0);
     // The list is a block, so its width is settled before its height is.
     const width = list.getBoundingClientRect().width;
     const flat = Math.ceil((MIN_TILE_AREA * total) / Math.max(width, 1));
-    const height = nested
-      ? NESTED_HEIGHT
-      : Math.min(NESTED_HEIGHT, Math.max(FLAT_HEIGHT, flat));
-    list.style.setProperty('--figure-height', `${height}px`);
+    let height = nested ? NESTED_HEIGHT : Math.min(NESTED_HEIGHT, Math.max(FLAT_HEIGHT, flat));
 
     const frame = host.getBoundingClientRect();
+    list.style.setProperty('--figure-height', `${height}px`);
+    // The band that holds a device name is one number for the script and the
+    // style sheet, so a name can never be measured under a part by accident.
+    list.style.setProperty('--tile-header', `${HEADER}px`);
     const area = list.getBoundingClientRect();
-    const boxes = layoutNodes(nodes, {
-      width: area.width,
-      height,
-      min: MIN_BOX,
-    });
 
+    // The treemap can hand a tile a cell under the minimum. Growing that box
+    // would push it over a neighbour, so a level with small cells gets a taller
+    // figure instead. A level that still asks for more than the cap keeps the
+    // clamp, which is the only case where two boxes can touch.
+    const fits = (boxes) => boxes.every((box) => box.width >= MIN_BOX && box.height >= MIN_BOX);
+    const frameBox = { x: 0, y: 0, width: area.width, height };
+    let boxes = layoutTree(nodes, frameBox, 0);
+    while (!fits(boxes) && height < NESTED_HEIGHT) {
+      height = Math.min(height + FLAT_HEIGHT, NESTED_HEIGHT);
+      list.style.setProperty('--figure-height', `${height}px`);
+      boxes = layoutTree(nodes, { ...frameBox, height }, 0);
+    }
+    if (!fits(boxes)) boxes = layoutTree(nodes, { ...frameBox, height }, MIN_BOX);
+
+    const parent = parentIds(nodes);
     const drawn = new Map();
     // Whole pixels keep the style string short and the tile edges crisp.
     const round = (value) => `${Math.round(value)}px`;
     for (const one of boxes) {
       const item = list.querySelector(`[data-node-id="${one.id}"]`);
       if (!item) continue;
-      item.style.setProperty('--tile-x', round(one.x));
-      item.style.setProperty('--tile-y', round(one.y));
+      const above = drawn.get(parent.get(one.id)) ?? null;
+      item.style.setProperty('--tile-x', round(one.x - (above?.x ?? 0)));
+      item.style.setProperty('--tile-y', round(one.y - (above?.y ?? 0)));
       item.style.setProperty('--tile-w', round(one.width));
       item.style.setProperty('--tile-h', round(one.height));
       drawn.set(one.id, one);

@@ -127,3 +127,9 @@ test('a parent in another group raises', () => {
     /group/,
   );
 });
+
+test('an id shared by two records raises', () => {
+  // The three collections are indexed apart, so only a shared check catches a
+  // group and a device that claim the same id.
+  throws(() => buildHomelabTree({ groups: [g('g1')], devices: [d('g1')], wires: [] }), /more than one/);
+});

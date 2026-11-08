@@ -487,6 +487,30 @@ test('the homelab figure holds one wire layer, one status line, and the approved
   assert.match(html, /Each cable opens on its own, and each cable links to the device at its other end\./);
 });
 
+// A part belongs to the device that holds it. The part is a tile inside its
+// parent's tile, so the group level counts one tile for the parent and none for
+// the part.
+test('a device that holds parts nests them inside its own tile', () => {
+  const html = readIndex();
+  const start = html.indexOf('data-node-id="um890-pro"');
+  assert.ok(start > -1, 'the parent device is a tile');
+
+  const nested = html.indexOf('data-node-children', start);
+  const sibling = html.indexOf('data-node-id="graphics-card"', start);
+  assert.ok(nested > -1, 'the parent tile carries the parts list');
+  assert.ok(nested < sibling, 'the parts list sits inside the parent tile');
+
+  const parts = [...html.slice(nested, sibling).matchAll(/data-node-id="([a-z0-9-]+)"/g)].map(
+    (one) => one[1],
+  );
+  assert.deepEqual(parts.sort(), ['oculink-adapter', 'um890-pro-ram', 'um890-pro-storage']);
+
+  // Nesting moves a part, it never duplicates one.
+  for (const id of parts) {
+    assert.equal((html.match(new RegExp(`data-node-id="${id}"`, 'g')) || []).length, 1, id);
+  }
+});
+
 // The homelab records are public. They carry a model number and nothing that
 // names a network: no address, no internal domain, no host name. The guard
 // reads the records, because the page also holds icon geometry whose path

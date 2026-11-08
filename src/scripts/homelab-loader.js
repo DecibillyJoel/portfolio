@@ -25,11 +25,19 @@ function report(level) {
     level.dataset.levelName ?? level.querySelector('[data-level-heading]')?.textContent ?? '';
   const nodes = level.querySelectorAll('[data-node-id]').length;
   const wires = level.querySelectorAll('[data-wire-id]').length;
-  if (level.dataset.levelKind === 'group') return `${heading}, ${plural(nodes, 'device', 'devices')}.`;
-  if (level.dataset.levelKind === 'device') {
-    return `${heading}, ${plural(nodes, 'part', 'parts')}, ${plural(wires, 'wire', 'wires')}.`;
+  const kind = level.dataset.levelKind;
+  if (kind === 'group') return `${heading}, ${plural(nodes, 'device', 'devices')}.`;
+  if (kind === 'device') {
+    // The parts of a device are links in its detail block, not tiles, so the
+    // count comes from there. A device with neither part nor cable says its
+    // name alone.
+    const parts = level.querySelectorAll('[data-homelab-parts] a').length;
+    const said = [];
+    if (parts > 0) said.push(plural(parts, 'part', 'parts'));
+    if (wires > 0) said.push(plural(wires, 'wire', 'wires'));
+    return said.length === 0 ? `${heading}.` : `${heading}, ${said.join(', ')}.`;
   }
-  if (level.dataset.levelKind === 'wire') return `${heading}, ${plural(nodes, 'endpoint', 'endpoints')}.`;
+  if (kind === 'wire') return `${heading}, ${plural(nodes, 'endpoint', 'endpoints')}.`;
   return `${plural(nodes, 'group', 'groups')}.`;
 }
 

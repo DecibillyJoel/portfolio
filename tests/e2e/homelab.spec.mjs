@@ -9,7 +9,7 @@ const shown = (page) => page.locator('[data-homelab-level]:not([hidden])');
 const status = (page) => page.locator('[data-homelab-status]');
 // A device appears on more than one level, so a tile is always read from the
 // level that is on screen.
-const tile = (page, id) => shown(page).locator(`[data-node-id="${id}"] a`);
+const tile = (page, id) => shown(page).locator(`[data-node-id="${id}"] > a`);
 // The tile box is the list item, not the link inside it. The figure positions
 // the item, so a size or placement assertion reads the item.
 const tileBox = (page, id) => shown(page).locator(`[data-node-id="${id}"]`);
@@ -36,16 +36,32 @@ test('entering the human interface group shows its devices', async ({ page }) =>
   await expect(status(page)).toHaveText('Human interface devices, 8 devices.');
 });
 
-test('a device level reports its parts and its wires', async ({ page }) => {
+test('parts sit inside the tile of the device that holds them', async ({ page }) => {
   await page.goto('/#homelab');
 
   await tile(page, 'system-components').click();
-  await tile(page, 'um890-pro').click();
+
+  const parent = tileBox(page, 'um890-pro');
+  await expect(parent.locator('[data-node-children] [data-node-id="um890-pro-ram"]')).toBeVisible();
+  await expect(parent.locator('[data-node-children] [data-node-id="oculink-adapter"]')).toBeVisible();
+  // A part belongs to its parent and is not also a tile of the group.
+  await expect(shown(page).locator('[data-node-id="um890-pro-ram"]')).toHaveCount(1);
+  await expect(status(page)).toHaveText('System components, 6 devices.');
+});
+
+test('a device level reports its wires and links its parts', async ({ page }) => {
+  await page.goto('/#homelab/device/um890-pro');
 
   await expect(levelById(page, 'um890-pro')).toBeVisible();
-  await expect(tile(page, 'um890-pro-ram')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
+  await expect(shown(page).locator('a[href="#homelab/device/um890-pro-ram"]')).toBeVisible();
   await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 1 wire.');
+});
+
+test('a device with nothing attached says its name alone', async ({ page }) => {
+  await page.goto('/#homelab/device/mouse');
+
+  await expect(status(page)).toHaveText('Mouse.');
 });
 
 test('a wire opened directly links both of its endpoints', async ({ page }) => {
@@ -68,7 +84,7 @@ test('a wire links to the device at its other end, in another group', async ({ p
   await tile(page, 'deg1-dock').click();
 
   await expect(levelById(page, 'deg1-dock')).toBeVisible();
-  await expect(status(page)).toHaveText('DEG1, 0 parts, 1 wire.');
+  await expect(status(page)).toHaveText('DEG1, 1 wire.');
 });
 
 test('the back and forward buttons return the previous and the later selection', async ({ page }) => {
@@ -116,6 +132,9 @@ test('at 390px the view is a list and nothing scrolls sideways', async ({ page }
   await page.goto('/#homelab/group/human-interface-devices');
 
   await expect(shown(page).locator('[data-homelab-nodes]')).toHaveCSS('position', 'static');
+  await expect(tileBox(page, 'monitor')).toHaveCSS('position', 'static');
+  // The list is the whole picture on a narrow screen, so the wire layer goes.
+  await expect(page.locator('[data-homelab-wires]')).toBeHidden();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
@@ -124,7 +143,13 @@ test('at 390px the view is a list and nothing scrolls sideways', async ({ page }
 
 test('keyboard only: Tab reaches a tile, Enter opens it, focus lands on the detail heading', async ({ page }) => {
   await page.goto('/#homelab/group/human-interface-devices');
-  await page.locator('a[href="#homelab/device/monitor"]').focus();
+
+  // The level heading takes the focus without joining the tab order, so one
+  // Tab from it lands on the first tile, whatever sits above the panel.
+  await levelById(page, 'human-interface-devices').locator('[data-level-heading]').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('a[href="#homelab/device/monitor"]')).toBeFocused();
+
   await page.keyboard.press('Enter');
   await expect(
     page.locator('[data-level-kind="device"][data-level-id="monitor"] [data-level-heading]'),
@@ -135,7 +160,7 @@ test('the status line announces the level politely', async ({ page }) => {
   await page.goto('/#homelab');
   await expect(page.locator('[data-homelab-status]')).toHaveAttribute('role', 'status');
   await page.locator('a[href="#homelab/group/system-components"]').click();
-  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 3 devices.');
+  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 6 devices.');
 });
 
 // The figure writes a box for every tile and a path for every cable. The boxes
@@ -153,11 +178,15 @@ const boxes = (page) =>
       ]),
     );
 
-test('at 1280 x 720 the tiles are positioned and the wires are drawn', async ({ page }) => {
+test('at 1280 x 720 the tiles take the panel width and stay inside it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/#homelab/group/system-interface-devices');
 
   await expect(page.locator('[data-homelab-figure]')).toHaveAttribute('data-figure', 'positioned');
+  // The rule that places a tile lives behind a scoped selector, so a tile that
+  // stays in the flow means the style never reached it.
+  await expect(tileBox(page, 'deg1-dock')).toHaveCSS('position', 'absolute');
+  await expect(page.locator('[data-homelab-wires]')).toBeVisible();
 
   const laid = await boxes(page);
   expect(laid.length).toBeGreaterThan(1);
@@ -249,18 +278,44 @@ test('a resize from narrow to wide positions the tiles with no new request', asy
   expect(requests.filter((url) => /\/_astro\//.test(url)).length).toBe(0);
 });
 
-test('entering a device redraws the figure for that level', async ({ page }) => {
+test('a part sits inside the box of the device that holds it, under its name', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/#homelab');
+  await page.goto('/#homelab/group/system-components');
 
-  await tile(page, 'system-components').click();
-  await tile(page, 'um890-pro').click();
+  const result = await page.evaluate(() => {
+    const level = document.querySelector('[data-homelab-level]:not([hidden])');
+    const box = (id) => level.querySelector(`[data-node-id="${id}"]`).getBoundingClientRect();
+    const parent = box('um890-pro');
+    // The parent names itself in a band across the top of its own box, so the
+    // band has a height and every part starts at or below it.
+    const band = level
+      .querySelector('[data-node-id="um890-pro"] > a')
+      .getBoundingClientRect();
+    const parts = ['um890-pro-ram', 'um890-pro-storage', 'oculink-adapter'].map(box);
+    return {
+      inside: parts.map(
+        (part) =>
+          part.width > 0 &&
+          part.left >= parent.left - 1 &&
+          part.top >= parent.top - 1 &&
+          part.right <= parent.right + 1 &&
+          part.bottom <= parent.bottom + 1,
+      ),
+      clear: parts.map((part) => part.top >= band.bottom - 1),
+      bandHeight: Math.round(band.height),
+    };
+  });
 
-  const laid = await boxes(page);
-  expect(laid.map(([id]) => id).sort()).toEqual([
-    'oculink-adapter',
-    'um890-pro-ram',
-    'um890-pro-storage',
+  expect(result.inside, 'a part stays inside the box of its device').toEqual([
+    true,
+    true,
+    true,
   ]);
-  for (const [id, , width] of laid) expect(width, `${id} has a width`).toMatch(/^\d+px$/);
+  expect(
+    result.clear,
+    'every part starts below the band that names the device',
+  ).toEqual([true, true, true]);
+  expect(result.bandHeight, 'the band has a height of its own').toBeGreaterThan(24);
 });

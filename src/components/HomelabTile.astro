@@ -1,0 +1,35 @@
+---
+// One tile of the homelab figure. A device that holds parts renders them inside
+// its own box, so the file renders itself. The figure measures the nesting from
+// this markup, and the plain list on a narrow screen keeps the same shape.
+interface Props {
+  node: { id: string; name: string; weight: number; children?: any[] };
+  href: string;
+  label: string;
+  // A wire level shows where the two ends sit, so it draws flat tiles.
+  nest?: boolean;
+}
+
+const { node, href, label, nest = true } = Astro.props;
+// A group node holds its devices on `nodes`, not `children`, so a group tile has
+// no parts to render.
+const parts = nest ? node.children ?? [] : [];
+---
+
+<li class="tile-item" data-node-id={node.id} data-node-weight={node.weight}>
+  <a class="tile" href={href}>
+    <span class="tile-name">{node.name}</span>
+    <span class="tile-kind">{label}</span>
+  </a>
+  {parts.length > 0 && (
+    <ul data-node-children>
+      {parts.map((child) => (
+        <Astro.self
+          node={child}
+          href={`#homelab/device/${child.id}`}
+          label={child.kind.toUpperCase()}
+        />
+      ))}
+    </ul>
+  )}
+</li>

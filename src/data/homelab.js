@@ -9,7 +9,8 @@ export class HomelabDataError extends Error {
   }
 }
 
-const ROOT_HEADING = 'Homelab';
+// The root level shows the groups, so its heading names them.
+const ROOT_HEADING = 'Groups';
 
 // A reference() field arrives as a plain id, or as { collection, id } once it
 // is resolved. Both shapes must work here.
@@ -24,6 +25,18 @@ function index(entries, label) {
     map[entry.id] = entry;
   }
   return map;
+}
+
+// The three collections share one id space. A hash names a kind and an id, so
+// one id must not be able to name two records.
+function checkSharedIds(entries) {
+  const seen = new Set();
+  for (const entry of entries) {
+    if (seen.has(entry.id)) {
+      throw new HomelabDataError(`id "${entry.id}" is used by more than one homelab record`);
+    }
+    seen.add(entry.id);
+  }
 }
 
 function deviceNode(entry) {
@@ -94,6 +107,7 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
   const groupEntries = index(groups, 'group');
   const deviceEntries = index(devices, 'device');
   const wireEntries = index(wires, 'wire');
+  checkSharedIds([...groups, ...devices, ...wires]);
 
   const groupsById = {};
   for (const entry of Object.values(groupEntries)) {
