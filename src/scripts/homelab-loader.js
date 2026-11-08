@@ -28,9 +28,9 @@ function report(level) {
   const kind = level.dataset.levelKind;
   if (kind === 'group') return `${heading}, ${plural(nodes, 'device', 'devices')}.`;
   if (kind === 'device') {
-    // The parts of a device are links in its detail block, not tiles, so the
-    // count comes from there. A device with neither part nor connection says
-    // its name alone.
+    // The parts of a device are tiles inside its own tile. The count reads the
+    // part links under the marker, so it does not count the device's own tile.
+    // A device with neither part nor connection says its name alone.
     const parts = level.querySelectorAll('[data-homelab-parts] a').length;
     const said = [];
     if (parts > 0) said.push(plural(parts, 'part', 'parts'));

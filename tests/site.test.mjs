@@ -449,6 +449,29 @@ function homelabIds(collection) {
     .map((name) => name.slice(0, -3));
 }
 
+function homelabRecord(collection, id) {
+  return readFileSync(join(HOMELAB_CONTENT, collection, `${id}.md`), 'utf8');
+}
+
+// A record's frontmatter is the block between the first and the second `---`
+// line. A body line that reads `parent:` must not count as a record field.
+function homelabFrontmatter(text) {
+  const lines = text.split('\n');
+  const open = lines.indexOf('---');
+  const close = lines.indexOf('---', open + 1);
+  return open > -1 && close > open ? lines.slice(open + 1, close).join('\n') : '';
+}
+
+// The built page holds one section per level. A section runs to the next
+// section start, so a count can name one level shape.
+function homelabLevelSections(html) {
+  const starts = [...html.matchAll(/<section[^>]*data-homelab-level[^>]*>/g)];
+  return starts.map((match, i) => ({
+    tag: match[0],
+    body: html.slice(match.index, i + 1 < starts.length ? starts[i + 1].index : html.length),
+  }));
+}
+
 test('the homelab view mounts every group, device and wire as a link', () => {
   const html = readIndex();
   const groups = homelabIds('homelab-groups');
@@ -462,23 +485,54 @@ test('the homelab view mounts every group, device and wire as a link', () => {
   for (const id of devices) assert.match(html, new RegExp(`data-node-id="${id}"`), `missing the tile for device ${id}`);
   for (const id of wires) assert.match(html, new RegExp(`data-wire-id="${id}"`), `missing wire ${id}`);
 
-  // A part is a device record too, so the shapes that draw it are counted apart.
-  const parts = devices.filter((id) =>
-    /^parent:/m.test(readFileSync(join(HOMELAB_CONTENT, 'homelab-devices', `${id}.md`), 'utf8')),
-  );
-  // One tile per group, one per device on its group level, one per part nested
-  // there, one per device page and one per part nested in it, plus one tile per
-  // endpoint on a wire level.
-  assert.equal(
-    (html.match(/data-node-id="/g) || []).length,
-    groups.length + 2 * devices.length + parts.length + 2 * wires.length,
+  // A part is a device record whose frontmatter names a parent. Read the
+  // frontmatter only, so a body line that starts `parent:` does not false-count.
+  const parentOf = {};
+  for (const id of devices) {
+    const parent = homelabFrontmatter(homelabRecord('homelab-devices', id)).match(/^parent:\s*(\S+)/m);
+    if (parent) parentOf[id] = parent[1];
+  }
+  const parts = devices.filter((id) => parentOf[id]);
+  // A device page draws its own tile and one nested tile per descendant. The
+  // expected count comes from the records, so one lost own-tile shows here.
+  const deviceTiles = devices.reduce(
+    (total, id) =>
+      total +
+      1 +
+      devices.filter((other) => {
+        for (let parent = parentOf[other]; parent; parent = parentOf[parent]) if (parent === id) return true;
+        return false;
+      }).length,
+    0,
   );
 
-  const levels = html.match(/<section[^>]*data-homelab-level[^>]*>/g) || [];
-  assert.equal(levels.length, 1 + groups.length + devices.length + wires.length, 'one level per record, plus the root');
-  for (const level of levels) {
-    if (level.includes('data-level-kind="root"')) assert.doesNotMatch(level, /\shidden/, 'the root level starts visible');
-    else assert.match(level, /\shidden/, `${level} must start hidden`);
+  // The tiles sit on four level shapes. Split the count, so a tile that moves
+  // from a device page to another level cannot cancel out in one total.
+  const sections = homelabLevelSections(html);
+  const sectionsOfKind = (kind) => sections.filter((one) => one.tag.includes(`data-level-kind="${kind}"`));
+  const tilesOn = (kind) =>
+    sectionsOfKind(kind).reduce((n, one) => n + (one.body.match(/data-node-id="/g) || []).length, 0);
+  assert.equal(tilesOn('root'), groups.length, 'one group tile on the root level');
+  assert.equal(tilesOn('group'), devices.length, 'every device once on its group level');
+  assert.equal(tilesOn('device'), deviceTiles, 'each device page holds its own tile and its parts');
+  assert.equal(tilesOn('wire'), 2 * wires.length, 'both endpoints on every wire level');
+
+  // A device page that loses its own tile changes no other page, so read each
+  // page on its own.
+  for (const id of devices) {
+    const page = sectionsOfKind('device').find((one) => one.tag.includes(`data-level-id="${id}"`));
+    assert.ok(page, `the device ${id} has no device level`);
+    assert.equal(
+      (page.body.match(new RegExp(`data-node-id="${id}"`, 'g')) || []).length,
+      1,
+      `the device page for ${id} draws exactly one tile for the device itself`,
+    );
+  }
+
+  assert.equal(sections.length, 1 + groups.length + devices.length + wires.length, 'one level per record, plus the root');
+  for (const { tag } of sections) {
+    if (tag.includes('data-level-kind="root"')) assert.doesNotMatch(tag, /\shidden/, 'the root level starts visible');
+    else assert.match(tag, /\shidden/, `${tag} must start hidden`);
   }
 });
 
@@ -536,10 +590,15 @@ test('a device that holds parts nests them inside its own tile', () => {
   );
   assert.deepEqual(parts.sort(), ['oculink-adapter', 'um890-pro-ram', 'um890-pro-storage']);
 
-  // A part shows in three shapes and no more: nested in its parent on the group
-  // level, nested in its parent on the parent's own page, and as the one tile of
-  // its own page.
-  for (const id of parts) {
+  // Every part shows in three shapes and no more: nested in its parent on the
+  // group level, nested in its parent on the parent's own page, and as the one
+  // tile of its own page. The guard covers every part record, so a part outside
+  // the um890-pro subtree is pinned too.
+  const allParts = homelabIds('homelab-devices').filter((id) =>
+    /^parent:/m.test(homelabFrontmatter(homelabRecord('homelab-devices', id))),
+  );
+  assert.ok(allParts.length > parts.length, 'the guard reaches past the um890-pro subtree');
+  for (const id of allParts) {
     assert.equal((html.match(new RegExp(`data-node-id="${id}"`, 'g')) || []).length, 3, id);
   }
 });
