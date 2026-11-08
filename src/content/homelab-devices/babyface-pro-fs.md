@@ -3,7 +3,7 @@ name: Babyface Pro FS
 group: system-interface-devices
 kind: Audio interface
 role: The main audio interface. It takes the microphone and feeds the headphones and the DAC.
-model: RME Babyface Pro
+model: RME Babyface Pro FS
 link: https://www.rme-audio.de/babyface-pro-fs.html
 specs:
   - 2 microphone preamps with XLR inputs

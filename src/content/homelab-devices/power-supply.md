@@ -1,13 +1,17 @@
 ---
-name: Power supply
+name: Dock power supply
 group: system-components
 kind: Power supply
-role: Feeds the graphics card inside the DEG1 dock.
-specs: []
+role: Feeds the DEG1 dock and the graphics card.
+model: PowerSpec PSX 650GFM
+specs:
+  - 650 W
+  - 80 Plus Gold efficiency
+  - Fully modular cables
+  - ATX size
 weight: 1
 order: 30
 ---
 
-The card needs a supply of its own, because the dock ships without one. The
-dock takes an ATX or SFX unit and needs one eight-pin cable for the card. The
-exact unit is not recorded yet.
+The dock ships without a supply, so one unit serves the dock and the card. Two
+cables leave it: the main cable to the dock and a PCIe cable to the card.

@@ -46,7 +46,7 @@ test('parts sit inside the tile of the device that holds them', async ({ page })
   await expect(parent.locator('[data-node-children] [data-node-id="oculink-adapter"]')).toBeVisible();
   // A part belongs to its parent and is not also a tile of the group.
   await expect(shown(page).locator('[data-node-id="um890-pro-ram"]')).toHaveCount(1);
-  await expect(status(page)).toHaveText('System components, 6 devices.');
+  await expect(status(page)).toHaveText('System components, 7 devices.');
 });
 
 test('a device level reports its wires and links its parts', async ({ page }) => {
@@ -55,7 +55,7 @@ test('a device level reports its wires and links its parts', async ({ page }) =>
   await expect(levelById(page, 'um890-pro')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
   await expect(shown(page).locator('a[href="#homelab/device/um890-pro-ram"]')).toBeVisible();
-  await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 5 connections.');
+  await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 6 connections.');
 });
 
 test('a device with nothing attached says its name alone', async ({ page }) => {
@@ -84,7 +84,7 @@ test('a wire links to the device at its other end, in another group', async ({ p
   await tile(page, 'deg1-dock').click();
 
   await expect(levelById(page, 'deg1-dock')).toBeVisible();
-  await expect(status(page)).toHaveText('DEG1, 2 connections.');
+  await expect(status(page)).toHaveText('DEG1, 3 connections.');
 });
 
 test('the back and forward buttons return the previous and the later selection', async ({ page }) => {
@@ -160,7 +160,7 @@ test('the status line announces the level politely', async ({ page }) => {
   await page.goto('/#homelab');
   await expect(page.locator('[data-homelab-status]')).toHaveAttribute('role', 'status');
   await page.locator('a[href="#homelab/group/system-components"]').click();
-  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 6 devices.');
+  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 7 devices.');
 });
 
 // The figure writes a box for every tile and a path for every cable. The boxes
