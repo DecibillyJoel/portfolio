@@ -30,7 +30,7 @@ test('entering the human interface group shows its devices', async ({ page }) =>
   await expect(tile(page, 'monitor')).toBeVisible();
   await expect(tile(page, 'microphone')).toBeVisible();
   await expect(rootLevel(page)).toBeHidden();
-  await expect(status(page)).toHaveText('Human interface devices, 4 devices.');
+  await expect(status(page)).toHaveText('Human interface devices, 8 devices.');
 });
 
 test('a device level reports its parts and its wires', async ({ page }) => {
@@ -42,7 +42,7 @@ test('a device level reports its parts and its wires', async ({ page }) => {
   await expect(levelById(page, 'um890-pro')).toBeVisible();
   await expect(tile(page, 'um890-pro-ram')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
-  await expect(status(page)).toHaveText('UM890 Pro, 2 parts, 1 wire.');
+  await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 1 wire.');
 });
 
 test('a wire opened directly links both of its endpoints', async ({ page }) => {
@@ -127,5 +127,5 @@ test('the status line announces the level politely', async ({ page }) => {
   await page.goto('/#homelab');
   await expect(page.locator('[data-homelab-status]')).toHaveAttribute('role', 'status');
   await page.locator('a[href="#homelab/group/system-components"]').click();
-  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 1 device.');
+  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 3 devices.');
 });

@@ -470,6 +470,23 @@ test('the homelab figure holds one wire layer, one status line, and the approved
   assert.match(html, /Each cable opens on its own, and each cable links to the device at its other end\./);
 });
 
+// The homelab records are public. They carry a model number and nothing that
+// names a network: no address, no internal domain, no host name. The guard
+// reads the records, because the page also holds icon geometry whose path
+// numbers read as dotted quads.
+test('the homelab records name no network', () => {
+  const files = ['homelab-groups', 'homelab-devices', 'homelab-wires'].flatMap((collection) =>
+    homelabIds(collection).map((id) => join(HOMELAB_CONTENT, collection, `${id}.md`)),
+  );
+  assert.ok(files.length > 0, 'no homelab record was read');
+  for (const file of files) {
+    const record = readFileSync(file, 'utf8');
+    assert.doesNotMatch(record, /\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/, file);
+    assert.doesNotMatch(record, /\.local\b/, file);
+    assert.doesNotMatch(record, /hostname/i, file);
+  }
+});
+
 test('every project carries one intro line and no screen-size text swap', () => {
   const html = readIndex();
   assert.equal((html.match(/class="lede"/g) || []).length, 7, 'five projects, the About Me view and the certifications view');
