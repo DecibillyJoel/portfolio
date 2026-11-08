@@ -30,7 +30,7 @@ test('entering the human interface group shows its devices', async ({ page }) =>
   await expect(tile(page, 'monitor')).toBeVisible();
   await expect(tile(page, 'microphone')).toBeVisible();
   await expect(rootLevel(page)).toBeHidden();
-  await expect(status(page)).toHaveText('HUMAN INTERFACE DEVICES, 4 devices.');
+  await expect(status(page)).toHaveText('Human interface devices, 4 devices.');
 });
 
 test('a device level reports its parts and its wires', async ({ page }) => {
@@ -42,7 +42,7 @@ test('a device level reports its parts and its wires', async ({ page }) => {
   await expect(levelById(page, 'um890-pro')).toBeVisible();
   await expect(tile(page, 'um890-pro-ram')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
-  await expect(status(page)).toHaveText('UM890 PRO, 2 parts, 1 wire.');
+  await expect(status(page)).toHaveText('UM890 Pro, 2 parts, 1 wire.');
 });
 
 test('a wire opened directly links both of its endpoints', async ({ page }) => {
@@ -51,7 +51,7 @@ test('a wire opened directly links both of its endpoints', async ({ page }) => {
   const detail = page.locator('[data-level-kind="wire"] [data-homelab-detail]');
   await expect(detail.locator('a[href="#homelab/device/um890-pro"]')).toBeVisible();
   await expect(detail.locator('a[href="#homelab/device/deg1-dock"]')).toBeVisible();
-  await expect(status(page)).toHaveText('OCULINK CABLE, 2 endpoints.');
+  await expect(status(page)).toHaveText('Oculink cable, 2 endpoints.');
 });
 
 test('a wire links to the device at its other end, in another group', async ({ page }) => {
@@ -112,4 +112,20 @@ test('at 390px the view is a list and nothing scrolls sideways', async ({ page }
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBe(0);
+});
+
+test('keyboard only: Tab reaches a tile, Enter opens it, focus lands on the detail heading', async ({ page }) => {
+  await page.goto('/#homelab/group/human-interface-devices');
+  await page.locator('a[href="#homelab/device/monitor"]').focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.locator('[data-level-kind="device"][data-level-id="monitor"] [data-level-heading]'),
+  ).toBeFocused();
+});
+
+test('the status line announces the level politely', async ({ page }) => {
+  await page.goto('/#homelab');
+  await expect(page.locator('[data-homelab-status]')).toHaveAttribute('role', 'status');
+  await page.locator('a[href="#homelab/group/system-components"]').click();
+  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 1 device.');
 });

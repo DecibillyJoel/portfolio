@@ -35,6 +35,7 @@ const kindFor = (level, node) =>
           data-homelab-level
           data-level-kind={level.kind}
           data-level-id={level.id ?? undefined}
+          data-level-name={level.kind === 'root' ? ROOT_HEADING : level.heading}
           hidden={level.kind !== 'root'}
         >
           <h3 class="homelab-heading" data-level-heading tabindex="-1">{levelHeading(level)}</h3>

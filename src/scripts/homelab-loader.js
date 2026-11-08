@@ -19,7 +19,10 @@ function parseHash(hash) {
 // The status line reads the level itself, so it can never disagree with what is
 // on screen, and the count is announced the moment the level changes.
 function report(level) {
-  const heading = level.querySelector('[data-level-heading]')?.textContent ?? '';
+  // The heading is upper case on screen and the status line is prose, so the
+  // name is read from the record instead.
+  const heading =
+    level.dataset.levelName ?? level.querySelector('[data-level-heading]')?.textContent ?? '';
   const nodes = level.querySelectorAll('[data-node-id]').length;
   const wires = level.querySelectorAll('[data-wire-id]').length;
   if (level.dataset.levelKind === 'group') return `${heading}, ${plural(nodes, 'device', 'devices')}.`;
@@ -47,12 +50,14 @@ export function initHomelabView(root = document) {
 
   function show(level, message) {
     // A level that hides the element that holds the focus takes that focus away.
-    // The heading of the level that replaces it is the next meaningful stop.
+    // The heading of the level that replaces it is the next meaningful stop. The
+    // new level is shown first, because a hidden element takes no focus.
     const focused = document.activeElement;
-    if (focused && levels.some((other) => other !== level && other.contains(focused))) {
-      level.querySelector('[data-level-heading]')?.focus();
-    }
+    const reclaimed = Boolean(
+      focused && levels.some((other) => other !== level && other.contains(focused)),
+    );
     for (const other of levels) other.hidden = other !== level;
+    if (reclaimed) level.querySelector('[data-level-heading]')?.focus();
     if (status) status.textContent = message ?? report(level);
   }
 
