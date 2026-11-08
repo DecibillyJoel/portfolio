@@ -7,5 +7,8 @@ to:
   device: babyface-pro-fs
   port: XLR in
 carries: Analogue audio
-order: 40
+order: 25
 ---
+
+An XLR cable carries the microphone signal to the first preamp of the
+interface, which supplies the phantom power.

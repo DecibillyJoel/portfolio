@@ -2,8 +2,10 @@
 name: Headphones
 group: human-interface-devices
 kind: Headphones
-role: The headphones the audio interface drives.
+role: Headphones driven by the audio interface.
 specs: []
-weight: 1
 order: 40
 ---
+
+The headphones take their audio from a headphone output of the Babyface Pro FS.
+An analogue pair gives a scan nothing to read, so the model is not recorded yet.

@@ -52,6 +52,7 @@ function deviceNode(entry) {
     kind: data.kind,
     role: data.role,
     model: data.model ?? null,
+    link: data.link ?? null,
     image: data.image ?? null,
     specs: data.specs ?? [],
     weight: data.weight ?? 1,

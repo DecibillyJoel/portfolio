@@ -1028,7 +1028,11 @@ test('the Links link takes the same selected prompt as a tab', () => {
 test('every link that leaves the site looks and reads the same', () => {
   const html = readIndex();
   const external = [...html.matchAll(/<a [^>]*target="_blank"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => m[1]);
-  assert.equal(external.length, 16, 'eight social links, four credential links and four project links');
+  // A device record with a LINK row adds one, and the records decide how many.
+  const recorded = homelabIds('homelab-devices')
+    .map((id) => readFileSync(join(HOMELAB_CONTENT, 'homelab-devices', `${id}.md`), 'utf8'))
+    .filter((record) => /^link: /m.test(record)).length;
+  assert.equal(external.length, 16 + recorded, 'eight social links, four credential links, four project links and one per device record with a link');
   for (const inner of external) {
     assert.match(inner, /<span class="arrow"[^>]*>↗<\/span>/, 'the arrow is missing');
     assert.match(inner, /<span class="visually-hidden"[^>]*>[^<]*opens in a new tab<\/span>/, 'the new tab note is missing');

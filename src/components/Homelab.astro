@@ -23,6 +23,8 @@ const kindFor = (level, node) =>
 // Not every connection carries a cable. A card in a dock slot says so.
 const WIRE_TYPES = { cable: 'Cable', slot: 'Slot' };
 const wireType = (kind) => WIRE_TYPES[kind] ?? kind;
+// A product link shows its host, which names where the link goes.
+const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
 ---
 
 <div class="homelab" data-homelab>
@@ -85,6 +87,19 @@ const wireType = (kind) => WIRE_TYPES[kind] ?? kind;
                   <>
                     <dt>MODEL</dt>
                     <dd>{level.node.model}</dd>
+                  </>
+                )}
+                {level.kind === 'device' && level.node.link && (
+                  <>
+                    <dt>LINK</dt>
+                    <dd>
+                      <a
+                        class="ext-link"
+                        href={level.node.link}
+                        target="_blank"
+                        rel="noopener"
+                      >{linkHost(level.node.link)}<span class="arrow" aria-hidden="true">↗</span><span class="visually-hidden"> — opens in a new tab</span></a>
+                    </dd>
                   </>
                 )}
                 {level.kind === 'wire' && (

@@ -2,8 +2,11 @@
 name: Microphone
 group: human-interface-devices
 kind: Microphone
-role: The XLR microphone. It feeds the audio interface.
-specs: []
-weight: 1
+role: The microphone that feeds the Babyface Pro FS.
+specs:
+  - XLR output to the audio interface
+  - Analogue, so no scan can see it
 order: 20
 ---
+
+The model is not recorded yet.

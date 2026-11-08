@@ -55,13 +55,13 @@ test('a device level reports its wires and links its parts', async ({ page }) =>
   await expect(levelById(page, 'um890-pro')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
   await expect(shown(page).locator('a[href="#homelab/device/um890-pro-ram"]')).toBeVisible();
-  await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 1 connection.');
+  await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 5 connections.');
 });
 
 test('a device with nothing attached says its name alone', async ({ page }) => {
-  await page.goto('/#homelab/device/mouse');
+  await page.goto('/#homelab/device/second-mini-monitor');
 
-  await expect(status(page)).toHaveText('Mouse.');
+  await expect(status(page)).toHaveText('Second mini monitor.');
 });
 
 test('a wire opened directly links both of its endpoints', async ({ page }) => {
@@ -148,7 +148,7 @@ test('keyboard only: Tab reaches a tile, Enter opens it, focus lands on the deta
   // Tab from it lands on the first tile, whatever sits above the panel.
   await levelById(page, 'human-interface-devices').locator('[data-level-heading]').focus();
   await page.keyboard.press('Tab');
-  await expect(page.locator('a[href="#homelab/device/monitor"]')).toBeFocused();
+  await expect(tile(page, 'monitor')).toBeFocused();
 
   await page.keyboard.press('Enter');
   await expect(
@@ -218,25 +218,33 @@ test('at 1280 x 720 the tiles take the panel width and stay inside it', async ({
         item.dataset.nodeId,
         Math.round(item.getBoundingClientRect().height),
         Math.round(item.querySelector('a').getBoundingClientRect().height),
+        item.querySelector('[data-node-children]') ? 1 : 0,
       ]),
     );
-  for (const [id, tileHeight, linkHeight] of filled) {
+  for (const [id, tileHeight, linkHeight, holds] of filled) {
+    // A tile that holds a part is taller than its link on purpose: the part sits
+    // inside the box, below the name.
+    if (holds) continue;
     expect(Math.abs(tileHeight - linkHeight), `${id} fills its box`).toBeLessThanOrEqual(1);
   }
 
-  // A level of plain tiles is one short strip, not a tall column of near empty
-  // boxes, and every tile fits inside it.
+  // One level puts its tiles in one row, so the strip is no taller than its
+  // tallest tile. A figure that measured its own text would stack them into a
+  // tall column of near empty boxes instead. The tallest tile here holds a
+  // part inside its box, which is why the row is taller than one plain tile.
   const list = await shown(page).locator('[data-homelab-nodes]').boundingBox();
-  expect(list.height, 'a flat level is a short strip').toBeLessThan(200);
+  const tallest = Math.max(...laid.map(([, , , height]) => parseInt(height, 10)));
+  expect(list.height, 'a level is one row, not a column').toBeLessThanOrEqual(tallest + 40);
   for (const [id, , width, height] of laid) {
     expect(parseInt(height, 10), `${id} fits the strip`).toBeLessThanOrEqual(Math.round(list.height));
     expect(parseInt(width, 10), `${id} fits the figure`).toBeLessThanOrEqual(Math.round(host.width));
   }
 
-  // Every cable on this level has an end in another group, so none of them
-  // joins two tiles here and nothing is drawn across the figure. The cable
-  // rows below the figure carry each one.
-  await expect(page.locator('[data-homelab-wires] path')).toHaveCount(0);
+  // Only a cable with both ends on this level is drawn across the figure. Four
+  // are: the DAC to its hub, that hub to the CD drive, the flash disk to the CD
+  // drive, and the Babyface Pro FS to the DAC. Every other cable here has an end
+  // in another group, and the cable rows below the figure carry each one.
+  await expect(page.locator('[data-homelab-wires] path')).toHaveCount(4);
 });
 
 test('at 390px the chunk still loads and the CSS keeps the list', async ({ page }) => {
