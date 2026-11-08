@@ -544,6 +544,15 @@ test('the homelab records name no network', () => {
   }
 });
 
+test('the drawing carries its two line colours for both themes', () => {
+  const html = readIndex();
+
+  assert.match(html, /--homelab-entry:\s*#7ea878/);
+  assert.match(html, /--homelab-exit:\s*#a06b8e/);
+  assert.match(html, /--homelab-entry:\s*light-dark\(#1f3d1f\s*,\s*#7ea878\)/);
+  assert.match(html, /--homelab-exit:\s*light-dark\(#502143\s*,\s*#a06b8e\)/);
+});
+
 test('every project carries one intro line and no screen-size text swap', () => {
   const html = readIndex();
   assert.equal((html.match(/class="lede"/g) || []).length, 7, 'five projects, the About Me view and the certifications view');

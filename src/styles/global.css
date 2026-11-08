@@ -15,7 +15,11 @@
      it takes both themes with no second palette. */
   --homelab-tile-bg: var(--surface);
   --homelab-tile-border: var(--border);
-  --homelab-wire: var(--dim);
+  /* The entry and the exit come from one transform of a source colour. The hue
+     holds, the chroma falls to 0.4468 of the source, and the lightness drops by
+     0.1312. --green gives the entry, and --magenta gives the exit. */
+  --homelab-entry: #7ea878;
+  --homelab-exit: #a06b8e;
   /* Space under a panel heading. */
   --heading-gap: 0.75rem;
   --heading-gap-tight: 0.5625rem;
@@ -63,6 +67,8 @@
     --surface: light-dark(#d5e0d7, #0b120d);
     --deep: light-dark(#c7d4c9, #060906);
     --dim: light-dark(#65836e, #40794a);
+    --homelab-entry: light-dark(#1f3d1f, #7ea878);
+    --homelab-exit: light-dark(#502143, #a06b8e);
   }
 
   /* The toggle writes this. Pinning the scheme changes the icons and the
@@ -253,5 +259,13 @@ main > [data-panel='projects']:not([hidden]) {
 
 /* The figure draws its own wires, and a node built by a script carries none of
    the attributes a scoped rule needs, so the stroke is named here. */
-.homelab-wires line,
-.homelab-wires path { fill: none; stroke: var(--homelab-wire); stroke-width: 1; }
+/* The entry runs from the box to the device. It is the port line, the tap and
+   the entry arrowhead. */
+.homelab-wires .port,
+.homelab-wires .tap,
+.homelab-wires .arrow-in { fill: none; stroke: var(--homelab-entry); stroke-width: 1; }
+
+/* The exit runs from the device to the box. It is the run and the arrow at its
+   end. */
+.homelab-wires .wire,
+.homelab-wires .arrow-out { fill: none; stroke: var(--homelab-exit); stroke-width: 1; }
