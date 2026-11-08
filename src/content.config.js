@@ -22,6 +22,9 @@ const device = z.object({
 
 const wire = z.object({
   name: z.string(),
+  // A connection is often a cable, but it is not always one. A card in a dock
+  // slot is a connection with no wire in it.
+  kind: z.enum(['cable', 'slot']).default('cable'),
   from: z.object({ device: reference('homelabDevices'), port: z.string() }),
   to: z.object({ device: reference('homelabDevices'), port: z.string() }),
   carries: z.string(),

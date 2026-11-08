@@ -12,6 +12,11 @@ export class HomelabDataError extends Error {
 // The root level shows the groups, so its heading names them.
 const ROOT_HEADING = 'Groups';
 
+// A connection is usually a cable, and a card in a dock slot is not one. The
+// record says which, and the page says the same word back.
+const WIRE_KIND = 'cable';
+const WIRE_KINDS = new Set([WIRE_KIND, 'slot']);
+
 // A reference() field arrives as a plain id, or as { collection, id } once it
 // is resolved. Both shapes must work here.
 const refId = (value) => (value && typeof value === 'object' ? value.id : value);
@@ -60,6 +65,12 @@ function deviceNode(entry) {
 
 function wireNode(entry, devicesById) {
   const data = entry.data;
+  const kind = data.kind ?? WIRE_KIND;
+  if (!WIRE_KINDS.has(kind)) {
+    throw new HomelabDataError(
+      `wire "${entry.id}" has kind "${kind}", which is not one of ${[...WIRE_KINDS].join(', ')}`,
+    );
+  }
   const from = { device: refId(data.from.device), port: data.from.port };
   const to = { device: refId(data.to.device), port: data.to.port };
   const fromNode = devicesById[from.device];
@@ -69,6 +80,7 @@ function wireNode(entry, devicesById) {
   return {
     id: entry.id,
     name: data.name,
+    kind,
     carries: data.carries,
     order: data.order ?? 0,
     body: entry.body ?? '',

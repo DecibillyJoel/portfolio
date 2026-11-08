@@ -133,3 +133,24 @@ test('an id shared by two records raises', () => {
   // group and a device that claim the same id.
   throws(() => buildHomelabTree({ groups: [g('g1')], devices: [d('g1')], wires: [] }), /more than one/);
 });
+
+test('a connection with no kind is a cable', () => {
+  const t = buildHomelabTree({ groups: [g('g1')], devices: [d('a'), d('b')], wires: [w('w1', 'a', 'b')] });
+  assert.equal(t.wiresById.w1.kind, 'cable');
+});
+
+test('a connection keeps the kind its record names', () => {
+  const [wire] = [w('w1', 'a', 'b')];
+  wire.data.kind = 'slot';
+  const t = buildHomelabTree({ groups: [g('g1')], devices: [d('a'), d('b')], wires: [wire] });
+  assert.equal(t.wiresById.w1.kind, 'slot');
+});
+
+test('a connection kind that is neither a cable nor a slot raises', () => {
+  const wire = w('w1', 'a', 'b');
+  wire.data.kind = 'wireless';
+  throws(
+    () => buildHomelabTree({ groups: [g('g1')], devices: [d('a'), d('b')], wires: [wire] }),
+    /wireless/,
+  );
+});

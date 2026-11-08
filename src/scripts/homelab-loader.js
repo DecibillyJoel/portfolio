@@ -29,12 +29,12 @@ function report(level) {
   if (kind === 'group') return `${heading}, ${plural(nodes, 'device', 'devices')}.`;
   if (kind === 'device') {
     // The parts of a device are links in its detail block, not tiles, so the
-    // count comes from there. A device with neither part nor cable says its
-    // name alone.
+    // count comes from there. A device with neither part nor connection says
+    // its name alone.
     const parts = level.querySelectorAll('[data-homelab-parts] a').length;
     const said = [];
     if (parts > 0) said.push(plural(parts, 'part', 'parts'));
-    if (wires > 0) said.push(plural(wires, 'wire', 'wires'));
+    if (wires > 0) said.push(plural(wires, 'connection', 'connections'));
     return said.length === 0 ? `${heading}.` : `${heading}, ${said.join(', ')}.`;
   }
   if (kind === 'wire') return `${heading}, ${plural(nodes, 'endpoint', 'endpoints')}.`;

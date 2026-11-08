@@ -484,7 +484,7 @@ test('the homelab figure holds one wire layer, one status line, and the approved
   assert.match(html, />HOMELAB</);
   assert.match(html, /the gear on and around my desk, and how it connects/);
   assert.match(html, /Three groups: human interface devices, system interface devices, and system components\./);
-  assert.match(html, /Each cable opens on its own, and each cable links to the device at its other end\./);
+  assert.match(html, /Each connection opens on its own, and each connection links to the device at its other end\./);
 });
 
 // A part belongs to the device that holds it. The part is a tile inside its
@@ -509,6 +509,22 @@ test('a device that holds parts nests them inside its own tile', () => {
   for (const id of parts) {
     assert.equal((html.match(new RegExp(`data-node-id="${id}"`, 'g')) || []).length, 1, id);
   }
+});
+
+// A connection says what holds it together: a cable, or a slot. The word shows
+// on the row and on the connection's own level.
+test('every connection names its kind in words', () => {
+  const html = readIndex();
+  const wires = homelabIds('homelab-wires').length;
+
+  assert.equal((html.match(/<dt[^>]*>TYPE<\/dt>/g) || []).length, wires);
+  assert.equal((html.match(/<dd[^>]*>Slot<\/dd>/g) || []).length, 1);
+
+  const slots = (html.match(/Slot ·/g) || []).length;
+  const cables = (html.match(/Cable ·/g) || []).length;
+  const rows = (html.match(/data-wire-id="/g) || []).length;
+  assert.equal(slots + cables, rows, 'every connection row names its kind');
+  assert.ok(rows > wires, 'a connection shows on more than one level');
 });
 
 // The homelab records are public. They carry a model number and nothing that

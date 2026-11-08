@@ -20,6 +20,9 @@ const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const linkFor = (level, id) => (level.kind === 'root' ? groupHref(id) : deviceHref(id));
 const kindFor = (level, node) =>
   (level.kind === 'root' ? count(node.nodes.length, 'device', 'devices') : node.kind).toUpperCase();
+// Not every connection carries a cable. A card in a dock slot says so.
+const WIRE_TYPES = { cable: 'Cable', slot: 'Slot' };
+const wireType = (kind) => WIRE_TYPES[kind] ?? kind;
 ---
 
 <div class="homelab" data-homelab>
@@ -62,7 +65,7 @@ const kindFor = (level, node) =>
                   <a class="tile" href={wireHref(wire.id)}>
                     <span class="tile-name">{wire.name}</span>
                     <span class="tile-kind">
-                      {wire.fromNode.name} to {wire.toNode.name}
+                      {wireType(wire.kind)} · {wire.fromNode.name} to {wire.toNode.name}
                     </span>
                   </a>
                 </li>
@@ -86,6 +89,8 @@ const kindFor = (level, node) =>
                 )}
                 {level.kind === 'wire' && (
                   <>
+                    <dt>TYPE</dt>
+                    <dd>{wireType(level.node.kind)}</dd>
                     <dt>CARRIES</dt>
                     <dd>{level.node.carries}</dd>
                     <dt>ENDS AT</dt>

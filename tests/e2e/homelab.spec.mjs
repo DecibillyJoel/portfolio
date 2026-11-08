@@ -55,7 +55,7 @@ test('a device level reports its wires and links its parts', async ({ page }) =>
   await expect(levelById(page, 'um890-pro')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
   await expect(shown(page).locator('a[href="#homelab/device/um890-pro-ram"]')).toBeVisible();
-  await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 1 wire.');
+  await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 1 connection.');
 });
 
 test('a device with nothing attached says its name alone', async ({ page }) => {
@@ -67,7 +67,7 @@ test('a device with nothing attached says its name alone', async ({ page }) => {
 test('a wire opened directly links both of its endpoints', async ({ page }) => {
   await page.goto('/#homelab/wire/oculink-cable');
 
-  const detail = page.locator('[data-level-kind="wire"] [data-homelab-detail]');
+  const detail = shown(page).locator('[data-homelab-detail]');
   await expect(detail.locator('a[href="#homelab/device/um890-pro"]')).toBeVisible();
   await expect(detail.locator('a[href="#homelab/device/deg1-dock"]')).toBeVisible();
   await expect(status(page)).toHaveText('Oculink cable, 2 endpoints.');
@@ -84,7 +84,7 @@ test('a wire links to the device at its other end, in another group', async ({ p
   await tile(page, 'deg1-dock').click();
 
   await expect(levelById(page, 'deg1-dock')).toBeVisible();
-  await expect(status(page)).toHaveText('DEG1, 1 wire.');
+  await expect(status(page)).toHaveText('DEG1, 2 connections.');
 });
 
 test('the back and forward buttons return the previous and the later selection', async ({ page }) => {
@@ -318,4 +318,19 @@ test('a part sits inside the box of the device that holds it, under its name', a
     'every part starts below the band that names the device',
   ).toEqual([true, true, true]);
   expect(result.bandHeight, 'the band has a height of its own').toBeGreaterThan(24);
+});
+
+test('a connection says whether it is a cable or a slot', async ({ page }) => {
+  await page.goto('/#homelab/wire/deg1-slot');
+
+  await expect(status(page)).toHaveText('DEG1 slot, 2 endpoints.');
+  const facts = shown(page).locator('[data-homelab-detail] .homelab-facts');
+  await expect(facts).toContainText('TYPE');
+  await expect(facts).toContainText('Slot');
+
+  // The row that leads to it says the same word, so the two kinds are told
+  // apart before the page is opened.
+  await page.goto('/#homelab/group/system-components');
+  await expect(wireTile(page, 'deg1-slot')).toContainText('Slot');
+  await expect(wireTile(page, 'oculink-cable')).toContainText('Cable');
 });

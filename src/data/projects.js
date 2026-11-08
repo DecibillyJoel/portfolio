@@ -56,7 +56,7 @@ export const projects = [
     title: 'HOMELAB',
     tagline: 'the gear on and around my desk, and how it connects',
     blurb:
-      'Three groups: human interface devices, system interface devices, and system components. Open a group, then a device. Each cable opens on its own, and each cable links to the device at its other end.',
+      'Three groups: human interface devices, system interface devices, and system components. Open a group, then a device. Each connection opens on its own, and each connection links to the device at its other end.',
     embedKind: 'homelab',
   },
 ];
