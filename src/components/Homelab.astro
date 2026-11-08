@@ -1,0 +1,222 @@
+---
+import { getCollection } from 'astro:content';
+import { buildHomelabTree } from '../data/homelab.js';
+
+// The records live in markdown, one file per group, device and wire. This runs
+// at build time, so the whole tree reaches the page as plain markup and no
+// client script needs the data again.
+const tree = buildHomelabTree({
+  groups: await getCollection('homelabGroups'),
+  devices: await getCollection('homelabDevices'),
+  wires: await getCollection('homelabWires'),
+});
+
+const ROOT_HEADING = 'Groups';
+
+const levelHeading = (level) =>
+  (level.kind === 'root' ? ROOT_HEADING : level.heading).toUpperCase();
+const groupHref = (id) => `#homelab/group/${id}`;
+const deviceHref = (id) => `#homelab/device/${id}`;
+const wireHref = (id) => `#homelab/wire/${id}`;
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const linkFor = (level, id) => (level.kind === 'root' ? groupHref(id) : deviceHref(id));
+const kindFor = (level, node) =>
+  (level.kind === 'root' ? count(node.nodes.length, 'device', 'devices') : node.kind).toUpperCase();
+---
+
+<div class="homelab" data-homelab>
+  <p class="homelab-status" role="status" data-homelab-status></p>
+  <div class="homelab-figure" data-homelab-figure>
+    <svg class="homelab-wires" data-homelab-wires aria-hidden="true"></svg>
+    <div class="homelab-levels">
+      {tree.levels.map((level) => (
+        <section
+          class="homelab-level"
+          data-homelab-level
+          data-level-kind={level.kind}
+          data-level-id={level.id ?? undefined}
+          hidden={level.kind !== 'root'}
+        >
+          <h3 class="homelab-heading" data-level-heading tabindex="-1">{levelHeading(level)}</h3>
+          {level.kind === 'group' && <p class="homelab-summary">{level.node.summary}</p>}
+          {level.nodes.length > 0 && (
+            <ul
+              class="homelab-nodes"
+              data-homelab-nodes
+              data-node-children={level.kind === 'device' ? '' : undefined}
+            >
+              {level.nodes.map((node) => (
+                <li class="tile-item" data-node-id={node.id} data-node-weight={node.weight}>
+                  <a class="tile" href={linkFor(level, node.id)}>
+                    <span class="tile-name">{node.name}</span>
+                    <span class="tile-kind">{kindFor(level, node)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {level.wires.length > 0 && (
+            <ul class="homelab-wire-list" data-homelab-wire-list>
+              {level.wires.map((wire) => (
+                <li
+                  class="tile-item"
+                  data-wire-id={wire.id}
+                  data-wire-from={wire.from.device}
+                  data-wire-to={wire.to.device}
+                >
+                  <a class="tile" href={wireHref(wire.id)}>
+                    <span class="tile-name">{wire.name}</span>
+                    <span class="tile-kind">
+                      {wire.fromNode.name} to {wire.toNode.name}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(level.kind === 'device' || level.kind === 'wire') && (
+            <div class="homelab-detail" data-homelab-detail>
+              <dl class="homelab-facts">
+                {level.kind === 'device' && (
+                  <>
+                    <dt>WHAT IT DOES</dt>
+                    <dd>{level.node.role}</dd>
+                  </>
+                )}
+                {level.kind === 'device' && level.node.model && (
+                  <>
+                    <dt>MODEL</dt>
+                    <dd>{level.node.model}</dd>
+                  </>
+                )}
+                {level.kind === 'wire' && (
+                  <>
+                    <dt>CARRIES</dt>
+                    <dd>{level.node.carries}</dd>
+                  </>
+                )}
+              </dl>
+              {level.kind === 'device' && level.node.specs.length > 0 && (
+                <ul class="homelab-specs">
+                  {level.node.specs.map((spec) => (
+                    <li>{spec}</li>
+                  ))}
+                </ul>
+              )}
+              {level.node.body && <p class="homelab-body">{level.node.body}</p>}
+            </div>
+          )}
+        </section>
+      ))}
+    </div>
+  </div>
+</div>
+
+<style>
+  .homelab {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .homelab-status {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .homelab-figure {
+    position: relative;
+  }
+
+  .homelab-wires {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  .homelab-heading {
+    margin: 0;
+    color: var(--green);
+    font-size: 1rem;
+  }
+
+  .homelab-summary {
+    margin: 0.25rem 0 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .homelab-nodes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .homelab-wire-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .tile-name {
+    font-size: 1rem;
+  }
+
+  .tile-kind {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .homelab-detail {
+    margin-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+  }
+
+  .homelab-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    margin: 0;
+  }
+
+  .homelab-facts dt {
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .homelab-facts dd {
+    margin: 0 0.75rem 0 0;
+    font-size: 1rem;
+  }
+
+  .homelab-specs {
+    margin: 0.5rem 0 0;
+    padding-left: 1.125rem;
+    font-size: 1rem;
+  }
+
+  .homelab-body {
+    margin: 0.5rem 0 0;
+    font-size: 1rem;
+  }
+</style>

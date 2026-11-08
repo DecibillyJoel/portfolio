@@ -193,6 +193,7 @@ test('every tab and sub-tab is a native link with its own hash', () => {
     ['data-sub-tab-target="maximum-slappage"', '#radio'],
     ['data-sub-tab-target="soundcloud"', '#audio'],
     ['data-sub-tab-target="smiles"', '#game'],
+    ['data-sub-tab-target="homelab"', '#homelab'],
   ];
   for (const [attr, hash] of links) {
     assert.match(html, new RegExp(`<a[^>]*${attr}[^>]*href="${hash}"`), `missing ${attr} to ${hash}`);
@@ -206,14 +207,15 @@ test('hash routing drives the view and browser history', () => {
   assert.match(js, /a\[data-hash\]/);
 });
 
-test('projects expose four sub-tabs and four lazy project blocks', () => {
+test('projects expose five sub-tabs and five project blocks', () => {
   const html = readIndex();
+  assert.match(html, /data-sub-tab-target="homelab"/);
   assert.match(html, /data-sub-tab-target="maximum-slappage"/);
   assert.match(html, /data-sub-tab-target="portfolio"/);
   assert.match(html, /data-sub-tab-target="soundcloud"/);
   assert.match(html, /data-sub-tab-target="smiles"/);
-  assert.equal((html.match(/data-project="/g) || []).length, 4);
-  assert.equal((html.match(/data-project="[^"]+"[^>]*hidden/g) || []).length, 4);
+  assert.equal((html.match(/data-project="/g) || []).length, 5);
+  assert.equal((html.match(/data-project="[^"]+"[^>]*hidden/g) || []).length, 5);
   // The Projects view opens on its first project, so there is no chooser state.
   assert.doesNotMatch(html, /data-project-empty|Select a project above/);
   const first = html.match(/data-sub-tab-target="([a-z-]+)"/);
@@ -369,7 +371,7 @@ test('_headers ships the security headers and a report only CSP', () => {
 test('the page has one h1, a skip link, and a focusable main landmark', () => {
   const html = readIndex();
   assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
-  assert.equal((html.match(/<h2[\s>]/g) || []).length, 7);
+  assert.equal((html.match(/<h2[\s>]/g) || []).length, 8);
   assert.match(html, /<a class="skip-link" href="#main">/);
   assert.match(html, /<main id="main" tabindex="-1"[^>]*>/);
 });
@@ -377,8 +379,8 @@ test('the page has one h1, a skip link, and a focusable main landmark', () => {
 test('tablists use roving tabindex, arrow keys, and paired roles', () => {
   const html = readIndex();
   assert.equal((html.match(/<[a-z]+[^>]*role="tablist"/g) || []).length, 2);
-  assert.equal((html.match(/role="tabpanel"/g) || []).length, 6);
-  assert.equal((html.match(/role="tab"/g) || []).length, 6);
+  assert.equal((html.match(/role="tabpanel"/g) || []).length, 7);
+  assert.equal((html.match(/role="tab"/g) || []).length, 7);
   // About Me has no tab of its own, so its panel is a labelled region.
   assert.match(html, /id="panel-about"[^>]*role="region"[^>]*aria-label="About Me"/);
   assert.ok(!/id="tab-about"/.test(html), 'the About Me view is not a tab');
@@ -405,9 +407,9 @@ test('the embed wrappers carry the focus ring attribute', () => {
 test('the Portfolio project opens the list and carries the repo link', () => {
   const html = readIndex();
   const order = [...html.matchAll(/data-project="([a-z-]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order, ['portfolio', 'maximum-slappage', 'smiles', 'soundcloud']);
+  assert.deepEqual(order, ['portfolio', 'maximum-slappage', 'smiles', 'soundcloud', 'homelab']);
   const subTabOrder = [...html.matchAll(/data-sub-tab-target="([a-z-]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(subTabOrder, ['portfolio', 'maximum-slappage', 'smiles', 'soundcloud']);
+  assert.deepEqual(subTabOrder, ['portfolio', 'maximum-slappage', 'smiles', 'soundcloud', 'homelab']);
   assert.match(html, /id="subtab-portfolio"[^>]*data-hash="portfolio"[^>]*href="#portfolio"/);
   assert.match(html, /id="project-portfolio"[^>]*role="tabpanel"[^>]*aria-labelledby="subtab-portfolio"/);
   assert.match(
@@ -420,9 +422,55 @@ test('the Portfolio project opens the list and carries the repo link', () => {
   assert.ok(!panel.includes('iframe'), 'the Portfolio project must carry no embed');
 });
 
+// The homelab records are markdown files, one per group, device and wire. The
+// guards count the files, so a new record never breaks a hard-coded number.
+const HOMELAB_CONTENT = fileURLToPath(new URL('../src/content', import.meta.url));
+
+function homelabIds(collection) {
+  return readdirSync(join(HOMELAB_CONTENT, collection))
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => name.slice(0, -3));
+}
+
+test('the homelab view mounts every group, device and wire as a link', () => {
+  const html = readIndex();
+  const groups = homelabIds('homelab-groups');
+  const devices = homelabIds('homelab-devices');
+  const wires = homelabIds('homelab-wires');
+
+  assert.match(html, /data-sub-tab-target="homelab"[^>]*href="#homelab"/);
+  assert.match(html, /id="project-homelab"[^>]*data-project="homelab"/);
+
+  for (const id of groups) assert.match(html, new RegExp(`data-node-id="${id}"`), `missing the tile for group ${id}`);
+  for (const id of devices) assert.match(html, new RegExp(`data-node-id="${id}"`), `missing the tile for device ${id}`);
+  for (const id of wires) assert.match(html, new RegExp(`data-wire-id="${id}"`), `missing wire ${id}`);
+
+  // One tile per group and per device, plus one tile per endpoint on a wire level.
+  assert.equal((html.match(/data-node-id="/g) || []).length, groups.length + devices.length + 2 * wires.length);
+
+  const levels = html.match(/<section[^>]*data-homelab-level[^>]*>/g) || [];
+  assert.equal(levels.length, 1 + groups.length + devices.length + wires.length, 'one level per record, plus the root');
+  for (const level of levels) {
+    if (level.includes('data-level-kind="root"')) assert.doesNotMatch(level, /\shidden/, 'the root level starts visible');
+    else assert.match(level, /\shidden/, `${level} must start hidden`);
+  }
+});
+
+test('the homelab figure holds one wire layer, one status line, and the approved copy', () => {
+  const html = readIndex();
+  assert.equal((html.match(/data-homelab-status/g) || []).length, 1);
+  assert.equal((html.match(/data-homelab-figure/g) || []).length, 1);
+  assert.equal((html.match(/<svg[^>]*data-homelab-wires[^>]*aria-hidden="true"[^>]*>/g) || []).length, 1);
+  assert.match(html, /role="status"[^>]*data-homelab-status/, 'the status line announces politely');
+  assert.match(html, />HOMELAB</);
+  assert.match(html, /the gear on and around my desk, and how it connects/);
+  assert.match(html, /Three groups: human interface devices, system interface devices, and system components\./);
+  assert.match(html, /Each cable opens on its own, and each cable links to the device at its other end\./);
+});
+
 test('every project carries one intro line and no screen-size text swap', () => {
   const html = readIndex();
-  assert.equal((html.match(/class="lede"/g) || []).length, 6, 'four projects, the About Me view and the certifications view');
+  assert.equal((html.match(/class="lede"/g) || []).length, 7, 'five projects, the About Me view and the certifications view');
   assert.ok(!/blurb-narrow|blurb-wide|blurbNarrow|blurbWide/.test(html), 'no narrow or wide blurb class');
   const js = readDist();
   assert.ok(!/blurbNarrow|blurbWide/.test(js), 'no narrow blurb in the bundle');
@@ -506,7 +554,7 @@ test('the page carries a not-found panel that no tab controls', () => {
   assert.match(panel, /Signal lost\. Tune in to an active frequency below:/);
 
   const links = panel.match(/<a [^>]*href="#[a-z-]+"/g) || [];
-  assert.equal(links.length, 7);
+  assert.equal(links.length, 8);
   assert.match(panel, /href="#game"/);
   assert.doesNotMatch(panel, /href="\/#/, 'the in-page view takes bare hashes');
 });
@@ -737,7 +785,7 @@ test('one shared rule styles every panel heading', () => {
   assert.deepEqual(offenders, []);
 
   const html = readIndex();
-  assert.equal((html.match(/class="heading/g) || []).length, 7);
+  assert.equal((html.match(/class="heading/g) || []).length, 8);
   assert.match(html, /\.heading\{[^}]*color:var\(--magenta\)/);
   assert.match(html, /\.heading--tight\{margin-bottom:var\(--heading-gap-tight\)\}/);
 });
@@ -1075,7 +1123,7 @@ test('the chooser folds away on a project route', () => {
   // on screen takes the focus instead.
   assert.equal(
     (html.match(/id="project-[a-z-]+"[^>]*tabindex="-1"/g) || []).length,
-    4,
+    5,
     'each project can take the focus',
   );
 });

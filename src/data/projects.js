@@ -49,4 +49,14 @@ export const projects = [
     linkLabel: 'View on SoundCloud',
     embedKind: 'soundcloud',
   },
+  {
+    id: 'homelab',
+    hash: 'homelab',
+    label: 'Homelab',
+    title: 'HOMELAB',
+    tagline: 'the gear on and around my desk, and how it connects',
+    blurb:
+      'Three groups: human interface devices, system interface devices, and system components. Open a group, then a device. Each cable opens on its own, and each cable links to the device at its other end.',
+    embedKind: 'homelab',
+  },
 ];

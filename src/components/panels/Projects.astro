@@ -1,6 +1,7 @@
 ---
 import Player from '../Player.astro';
 import SoundCloud from '../SoundCloud.astro';
+import Homelab from '../Homelab.astro';
 import { projects } from '../../data/projects.js';
 import { site } from '../../data/site.js';
 ---
@@ -54,6 +55,7 @@ import { site } from '../../data/site.js';
         )}
         {project.embedKind === 'player' && <Player />}
         {project.embedKind === 'soundcloud' && <SoundCloud />}
+        {project.embedKind === 'homelab' && <Homelab />}
         {project.embedKind === 'iframe' && (
           <div class="game embed-box">
             <iframe
