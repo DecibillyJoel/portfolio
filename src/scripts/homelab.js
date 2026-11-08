@@ -8,8 +8,15 @@ import { hierarchy, treemap } from 'd3-hierarchy';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const GAP = 8;
-const MIN_BOX = 104;
-const STUB = 28;
+const MIN_BOX = 72;
+// A level whose tiles hold parts needs room for both. Every other level is one
+// strip of boxes tall enough for a wrapped name and its kind.
+const FLAT_HEIGHT = 112;
+const NESTED_HEIGHT = 384;
+// A tile at weight one is still wide enough for a device name to sit on one or
+// two lines, so a level with more to show gets a taller strip. Squarify keeps
+// the shapes near square, so the area is what decides how a name breaks.
+const MIN_TILE_AREA = 22500;
 
 const positive = (value) => {
   const number = Number(value);
@@ -37,8 +44,10 @@ export function layoutNodes(nodes, { width, height, min = 0 }) {
     const boxHeight = Math.min(Math.max(node.y1 - node.y0, min), height);
     boxes.push({
       id: node.data.id,
-      x: Math.min(Math.max(node.x0, 0), width - boxWidth),
-      y: Math.min(Math.max(node.y0, 0), height - boxHeight),
+      // A box the minimum blew up past the figure keeps its top left corner
+      // inside the figure, so no box ever escapes on a narrow level.
+      x: Math.min(Math.max(node.x0, 0), Math.max(width - boxWidth, 0)),
+      y: Math.min(Math.max(node.y0, 0), Math.max(height - boxHeight, 0)),
       width: boxWidth,
       height: boxHeight,
     });
@@ -81,11 +90,22 @@ export function initHomelabFigure(root = document) {
     // reads the marker lives inside the wide media query.
     host.setAttribute('data-figure', 'positioned');
 
+    const nodes = readNodes(list);
+    const nested = nodes.some((node) => node.children.length > 0);
+    const total = nodes.reduce((sum, node) => sum + positive(node.weight), 0);
+    // The list is a block, so its width is settled before its height is.
+    const width = list.getBoundingClientRect().width;
+    const flat = Math.ceil((MIN_TILE_AREA * total) / Math.max(width, 1));
+    const height = nested
+      ? NESTED_HEIGHT
+      : Math.min(NESTED_HEIGHT, Math.max(FLAT_HEIGHT, flat));
+    list.style.setProperty('--figure-height', `${height}px`);
+
     const frame = host.getBoundingClientRect();
     const area = list.getBoundingClientRect();
-    const boxes = layoutNodes(readNodes(list), {
+    const boxes = layoutNodes(nodes, {
       width: area.width,
-      height: area.height,
+      height,
       min: MIN_BOX,
     });
 
@@ -115,17 +135,13 @@ export function initHomelabFigure(root = document) {
         const to = drawn.get(item.dataset.wireTo);
         let path = null;
 
-        // A cable is drawn when both of its ends are on this level. With one end
-        // here, a short stub says the other end sits somewhere else. With
-        // neither, the cable stays a row in the list and no line is drawn.
+        // A cable is drawn when both of its ends are on this level. With one
+        // end here the cable is a row in the list instead, because a line that
+        // leaves a tile would run across the tile beside it.
         if (from && to) {
           const a = centre(from);
           const b = centre(to);
           path = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
-        } else if (from || to) {
-          const a = centre(from ?? to);
-          const away = a.x < left + area.width / 2 ? -STUB : STUB;
-          path = `M ${a.x} ${a.y} L ${a.x + away} ${a.y}`;
         }
 
         if (!path) return null;

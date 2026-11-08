@@ -136,6 +136,9 @@ const kindFor = (level, node) =>
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
+    /* The project centres its children, so a child takes the panel width on
+       purpose. Without it the figure measures the width of its own text. */
+    width: 100%;
   }
 
   .homelab-status {
@@ -189,12 +192,19 @@ const kindFor = (level, node) =>
   .tile {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 0.25rem;
+    /* The script sizes the list item, so the link fills it and the border draws
+       the box the figure gave the tile. */
+    height: 100%;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--homelab-tile-border);
     background: var(--homelab-tile-bg);
     color: var(--text);
+    text-align: center;
     text-decoration: none;
+    /* A narrow tile breaks inside a word, so break at a syllable instead. */
+    hyphens: auto;
     overflow-wrap: anywhere;
   }
 
@@ -261,7 +271,9 @@ const kindFor = (level, node) =>
     [data-figure='positioned'] .homelab-nodes {
       display: block;
       position: relative;
-      height: 24rem;
+      /* The script writes the height, because a level that holds parts needs room
+         and a level of plain tiles does not. */
+      height: var(--figure-height, 24rem);
       margin: 0;
     }
 

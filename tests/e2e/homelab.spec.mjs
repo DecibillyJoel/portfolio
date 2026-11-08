@@ -55,6 +55,11 @@ test('a wire opened directly links both of its endpoints', async ({ page }) => {
   await expect(detail.locator('a[href="#homelab/device/um890-pro"]')).toBeVisible();
   await expect(detail.locator('a[href="#homelab/device/deg1-dock"]')).toBeVisible();
   await expect(status(page)).toHaveText('Oculink cable, 2 endpoints.');
+
+  // Both ends are on screen, so the cable is drawn between the two tiles.
+  const cable = page.locator('[data-homelab-wires] path');
+  await expect(cable).toHaveCount(1);
+  expect(await cable.evaluate((item) => item.getTotalLength())).toBeGreaterThan(0);
 });
 
 test('a wire links to the device at its other end, in another group', async ({ page }) => {
@@ -163,13 +168,46 @@ test('at 1280 x 720 the tiles are positioned and the wires are drawn', async ({ 
   }
   expect(new Set(laid.map(([, x]) => x)).size, 'the tiles do not all start at one point').toBeGreaterThan(1);
 
-  // Three cables run between two tiles here, and the oculink cable leaves the
-  // group, so it is drawn as a stub from the end that is on screen.
-  const paths = page.locator('[data-homelab-wires] path');
-  await expect(paths).toHaveCount(4);
-  const lengths = await paths.evaluateAll((items) => items.map((item) => item.getTotalLength()));
-  expect(Math.max(...lengths)).toBeGreaterThan(20);
-  expect(lengths.every((length) => length > 0)).toBe(true);
+  // A figure that measured the width of its own text would stack every tile in
+  // a narrow column, so the tiles have to fill the panel and stay inside it.
+  const host = await page.locator('[data-homelab-figure]').boundingBox();
+  const widths = laid.map(([, , width]) => parseInt(width, 10));
+  const rights = laid.map(([, x, width]) => parseInt(x, 10) + parseInt(width, 10));
+  expect(host.width, 'the figure takes the panel width').toBeGreaterThan(600);
+  // Every tile is a share of one row here, so the shares together cover the
+  // figure. A figure that measured its own text would leave most of it empty.
+  const spread = widths.reduce((sum, width) => sum + width, 0);
+  expect(spread, 'the tiles together span the figure').toBeGreaterThan(host.width * 0.9);
+  expect(Math.max(...rights), 'a tile stays inside the figure').toBeLessThanOrEqual(Math.ceil(host.width) + 1);
+
+  // The link fills the box, so the border draws the box the figure gave the
+  // tile. A link that kept its text height would draw a thin strip instead.
+  const filled = await shown(page)
+    .locator('[data-node-id]')
+    .evaluateAll((items) =>
+      items.map((item) => [
+        item.dataset.nodeId,
+        Math.round(item.getBoundingClientRect().height),
+        Math.round(item.querySelector('a').getBoundingClientRect().height),
+      ]),
+    );
+  for (const [id, tileHeight, linkHeight] of filled) {
+    expect(Math.abs(tileHeight - linkHeight), `${id} fills its box`).toBeLessThanOrEqual(1);
+  }
+
+  // A level of plain tiles is one short strip, not a tall column of near empty
+  // boxes, and every tile fits inside it.
+  const list = await shown(page).locator('[data-homelab-nodes]').boundingBox();
+  expect(list.height, 'a flat level is a short strip').toBeLessThan(200);
+  for (const [id, , width, height] of laid) {
+    expect(parseInt(height, 10), `${id} fits the strip`).toBeLessThanOrEqual(Math.round(list.height));
+    expect(parseInt(width, 10), `${id} fits the figure`).toBeLessThanOrEqual(Math.round(host.width));
+  }
+
+  // Every cable on this level has an end in another group, so none of them
+  // joins two tiles here and nothing is drawn across the figure. The cable
+  // rows below the figure carry each one.
+  await expect(page.locator('[data-homelab-wires] path')).toHaveCount(0);
 });
 
 test('at 390px the chunk still loads and the CSS keeps the list', async ({ page }) => {

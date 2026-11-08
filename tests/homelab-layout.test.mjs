@@ -57,6 +57,17 @@ test('the minimum size keeps every box inside the figure', () => {
   }
 });
 
+test('a minimum taller than the figure cannot push a box off it', () => {
+  const boxes = layoutNodes([box('a', 1), box('b', 1)], { width: 300, height: 40, min: 104 });
+
+  assert.equal(boxes.length, 2);
+  for (const one of boxes) {
+    assert.ok(one.y >= 0, `${one.id} keeps its top inside the figure`);
+    assert.ok(one.y + one.height <= 40, `${one.id} ends inside the figure`);
+    assert.ok(one.x >= 0 && one.x + one.width <= 300, `${one.id} fits across`);
+  }
+});
+
 test('a node with no usable weight still gets a box', () => {
   const boxes = layoutNodes([box('a', 0), { id: 'b', children: [] }], {
     width: 100,
