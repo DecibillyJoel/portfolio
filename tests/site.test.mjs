@@ -645,6 +645,16 @@ test('the drawing carries its two line colours for both themes', () => {
   assert.match(html, /--homelab-exit:\s*light-dark\(#502143\s*,\s*#a06b8e\)/);
 });
 
+test('the drawing is client-side, so no record is baked into the markup', () => {
+  const source = readFileSync(join('src', 'scripts', 'homelab.js'), 'utf8');
+
+  assert.doesNotMatch(source, /d3-hierarchy/);
+  assert.match(source, /layoutLevel/);
+  assert.match(source, /replaceChildren\(/);
+  assert.doesNotMatch(source, /removeChild|\.innerHTML\s*=/);
+  assert.doesNotMatch(source, /from '\.\.\/data\/layout\.js'/);
+});
+
 test('every project carries one intro line and no screen-size text swap', () => {
   const html = readIndex();
   assert.equal((html.match(/class="lede"/g) || []).length, 7, 'five projects, the About Me view and the certifications view');

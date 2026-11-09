@@ -1,132 +1,167 @@
-// The homelab figure. This module is the lazy chunk and it holds the only
-// dependency on the page, so the loader fetches it the first time the visitor
-// opens the view. The levels are already in the document as lists of links, so
-// this adds a box to each tile and a path to each cable, and nothing else.
-// No width test lives here: the boxes are always written, and a style rule alone
-// decides whether they are used.
-import { hierarchy, treemap } from 'd3-hierarchy';
+// The homelab figure. This module is the lazy chunk, so the loader fetches it
+// the first time the visitor opens the view.
+//
+// It holds no geometry of its own. The records already sit in the document as
+// lists of links, so this reads them back, asks ./homelab-layout.js for the
+// drawing, and writes that answer out as custom properties on the elements that
+// are already there. No width test lives here: a style rule alone decides
+// whether the boxes are used, so a resize is a redraw and never a request.
+import { LAYOUT, layoutLevel } from './homelab-layout.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const GAP = 8;
-const MIN_BOX = 72;
-// A level whose tiles hold parts needs room for both. Every other level is one
-// strip of boxes tall enough for a wrapped name and its kind.
-const FLAT_HEIGHT = 112;
-const NESTED_HEIGHT = 384;
-// A device that holds parts keeps its own name in a band at the top of its box,
-// and its parts take the rest. Without the band the parts would cover the name.
-const HEADER = 40;
-// A tile at weight one is still wide enough for a device name to sit on one or
-// two lines, so a level with more to show gets a taller strip. Squarify keeps
-// the shapes near square, so the area is what decides how a name breaks.
-const MIN_TILE_AREA = 22500;
 
-const positive = (value) => {
-  const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number : 1;
-};
+const px = (value) => `${value}px`;
 
-// The synthetic root is marked, so it carries no weight of its own and every real
-// node counts as at least one. The total is then exactly the sum of the tiles,
-// and the tiles together fill the box they are given. A device that holds parts
-// is sized by them, so a box that holds a box is never the smaller of the two.
-const ROOT_MARK = Symbol('homelab figure root');
-const weightOf = (node) =>
-  node[ROOT_MARK] || node.children.length > 0 ? 0 : positive(node.weight);
+// The name of a tile or a row is the visible text of its own link.
+const nameOf = (item) =>
+  item.querySelector(':scope > a .tile-name')?.textContent.trim() ?? item.dataset.nodeId;
 
-// A tile's share of a level: its parts carry the weight when it holds any.
-const subtreeWeight = (node) =>
-  node.children.length > 0
-    ? node.children.reduce((sum, child) => sum + subtreeWeight(child), 0)
-    : positive(node.weight);
+// A group order arrives as text, and the module compares the two numbers. An
+// unknown group is null, which is what the module's lean rule expects.
+const groupOrder = (value) => (value === undefined || value === '' ? null : Number(value));
 
-// The boxes of one level and of every level below it. A level is laid out on
-// its own, so the parts of a device are placed in the part of its box that the
-// name does not use. Only the top level is measured against the minimum: a part
-// sits in the room its device leaves, so the device's own size is what grows.
-function layoutTree(nodes, box, min) {
-  const boxes = layoutNodes(
-    nodes.map((node) => ({ id: node.id, weight: subtreeWeight(node), children: [] })),
-    { width: box.width, height: box.height, min },
-  ).map((one) => ({ ...one, x: one.x + box.x, y: one.y + box.y }));
+// One node record, in the shape layoutLevel reads. The parts count is the
+// number of tiles nested inside this one.
+const nodeOf = (item) => ({
+  id: item.dataset.nodeId,
+  name: nameOf(item),
+  weight: Number(item.dataset.nodeWeight) || 1,
+  parts: item.querySelectorAll('[data-node-children] li[data-node-id]').length,
+});
 
-  for (const one of boxes) {
-    const node = nodes.find((item) => item.id === one.id);
-    if (!node || node.children.length === 0) continue;
-    boxes.push(
-      ...layoutTree(
-        node.children,
-        {
-          x: one.x,
-          y: one.y + HEADER,
-          width: one.width,
-          height: Math.max(one.height - HEADER, 0),
-        },
-        min,
-      ),
-    );
-  }
-
-  return boxes;
+// The visible level's records, read from the markup. The tiles are the direct
+// children of the level's list, because a part is not a column of the level.
+function readLevel(level, list, names) {
+  const nodes = [...list.children].filter((item) => item.dataset.nodeId).map(nodeOf);
+  const wires = [...level.querySelectorAll('[data-wire-id]')].map((item) => ({
+    id: item.dataset.wireId,
+    name: nameOf(item),
+    kind: item.dataset.wireKind,
+    from: item.dataset.wireFrom,
+    to: item.dataset.wireTo,
+    // A row carries no peer name, so the peer's tile gives it.
+    fromName: names.get(item.dataset.wireFrom) ?? item.dataset.wireFrom,
+    toName: names.get(item.dataset.wireTo) ?? item.dataset.wireTo,
+    fromGroup: groupOrder(item.dataset.wireFromGroup),
+    toGroup: groupOrder(item.dataset.wireToGroup),
+  }));
+  return { kind: level.dataset.levelKind, nodes, wires };
 }
 
-// The tile that holds a tile, by id. A part is measured from the box of the
-// device that holds it, so the figure needs this map.
-function parentIds(nodes, map = new Map(), parent = null) {
-  for (const node of nodes) {
-    map.set(node.id, parent);
-    parentIds(node.children, map, node.id);
-  }
-  return map;
+// The tile floor: the bottom edge of the deepest tile on the level, measured
+// from the top of the list. A tile that holds parts is taller, so this is read
+// once, in natural flow, before the level is positioned.
+function measureFloor(level, list) {
+  const items = level.querySelectorAll('li[data-node-id]');
+  if (items.length === 0) return undefined;
+  const top = list.getBoundingClientRect().top;
+  let bottom = 0;
+  for (const item of items) bottom = Math.max(bottom, item.getBoundingClientRect().bottom - top);
+  return Math.round(bottom);
 }
 
-export function layoutNodes(nodes, { width, height, min = 0 }) {
-  if (nodes.length === 0 || !(width > 0) || !(height > 0)) return [];
+// The module's answer, written on the elements that are already in the page.
+function writeLayout(level, list, layout) {
+  list.style.setProperty('--figure-height', px(layout.height));
 
-  const root = hierarchy({ [ROOT_MARK]: true, children: nodes }, (node) => node.children).sum(
-    weightOf,
+  const topLevel = new Map(
+    [...list.children].filter((item) => item.dataset.nodeId)
+      .map((item) => [item.dataset.nodeId, item]),
   );
-  treemap().size([width, height]).paddingInner(GAP)(root);
+  for (const tile of layout.tiles) {
+    const item = topLevel.get(tile.id);
+    if (!item) continue;
+    item.style.setProperty('--tile-x', px(tile.x));
+    item.style.setProperty('--tile-y', px(tile.y));
+    item.style.setProperty('--tile-w', px(tile.width));
+    item.style.setProperty('--tile-h', px(tile.height));
+  }
 
-  const boxes = [];
-  root.eachBefore((node) => {
-    if (node.depth === 0) return;
-    const boxWidth = Math.min(Math.max(node.x1 - node.x0, min), width);
-    const boxHeight = Math.min(Math.max(node.y1 - node.y0, min), height);
-    boxes.push({
-      id: node.data.id,
-      // A box the minimum blew up past the figure keeps its top left corner
-      // inside the figure, so no box ever escapes on a narrow level.
-      x: Math.min(Math.max(node.x0, 0), Math.max(width - boxWidth, 0)),
-      y: Math.min(Math.max(node.y0, 0), Math.max(height - boxHeight, 0)),
-      width: boxWidth,
-      height: boxHeight,
-    });
-  });
-  return boxes;
+  // A part is not a column of the level. It sits inside the tile that holds it,
+  // so its place is the origin of that tile and the CSS gives it the room. The
+  // module returns no geometry for a part, and the adapter adds none.
+  for (const part of list.querySelectorAll('[data-node-children] li[data-node-id]')) {
+    part.style.setProperty('--tile-x', '0px');
+    part.style.setProperty('--tile-y', '0px');
+  }
+
+  const rows = new Map(
+    [...level.querySelectorAll('[data-wire-id]')]
+      .map((item) => [item.dataset.wireId, item]),
+  );
+  for (const box of layout.boxes) {
+    const item = rows.get(box.id);
+    if (!item) continue;
+    item.style.setProperty('--box-x', px(box.x));
+    item.style.setProperty('--box-y', px(box.y));
+    item.style.setProperty('--box-w', px(box.width));
+    item.style.setProperty('--box-h', px(box.height));
+  }
 }
 
-// The tiles of one level, in document order. A tile that holds a nested list
-// becomes a parent, so a device with parts sits inside its own box.
-function readNodes(list) {
-  return [...list.children]
-    .filter((item) => item.dataset.nodeId)
-    .map((item) => {
-      const nested = item.querySelector('[data-node-children]');
-      return {
-        id: item.dataset.nodeId,
-        weight: item.dataset.nodeWeight,
-        children: nested ? readNodes(nested) : [],
-      };
-    });
+// The path of one arrowhead. The head spreads arrowHalf each side of its tip,
+// so the class names and the shapes match the drawing prototype.
+function arrowPath(arrow, left, top) {
+  const x = left + arrow.tip.x;
+  const y = top + arrow.tip.y;
+  const half = LAYOUT.arrowHalf;
+  const { length, dir } = arrow;
+  if (dir === 'right') {
+    return `M ${x - length} ${y - half} L ${x} ${y} L ${x - length} ${y + half} Z`;
+  }
+  if (dir === 'left') {
+    return `M ${x + length} ${y - half} L ${x} ${y} L ${x + length} ${y + half} Z`;
+  }
+  return `M ${x - half} ${y + length} L ${x} ${y} L ${x + half} ${y + length} Z`;
+}
+
+// The drawing layer. Every segment takes its class from the module's part
+// field, so the two rules in src/styles/global.css reach it, and the two
+// arrowheads carry their fill inline (ruling R8).
+function drawWires(svg, host, list, layout) {
+  if (!svg) return;
+  const frame = host.getBoundingClientRect();
+  const area = list.getBoundingClientRect();
+  const left = area.left - frame.left;
+  const top = area.top - frame.top;
+  const doc = svg.ownerDocument;
+  const paths = [];
+
+  for (const part of layout.parts) {
+    const path = doc.createElementNS(SVG_NS, 'path');
+    path.setAttribute('class', part.part);
+    path.setAttribute('d', `M ${left + part.x1} ${top + part.y1} L ${left + part.x2} ${top + part.y2}`);
+    paths.push(path);
+  }
+
+  for (const arrow of layout.arrows) {
+    const path = doc.createElementNS(SVG_NS, 'path');
+    path.setAttribute('class', arrow.part);
+    path.setAttribute('d', arrowPath(arrow, left, top));
+    // The two arrowheads are filled, not stroked. The rules in global.css set
+    // fill:none for these classes, so the inline style is what wins.
+    path.setAttribute('style', arrow.part === 'arrow-in'
+      ? 'fill: var(--homelab-entry); stroke: none'
+      : 'fill: var(--homelab-exit); stroke: none');
+    paths.push(path);
+  }
+
+  svg.replaceChildren(...paths);
 }
 
 export function initHomelabFigure(root = document) {
   const host = root.querySelector('[data-homelab-figure]');
   if (!host) return null;
 
-  const doc = host.ownerDocument;
   const svg = host.querySelector('[data-homelab-wires]');
+
+  // A row carries no peer name, and a tile's name is the same on every level, so
+  // the whole figure gives one map from a device id to its name.
+  const names = new Map();
+  for (const item of root.querySelectorAll('li[data-node-id]')) {
+    const id = item.dataset.nodeId;
+    if (id && !names.has(id)) names.set(id, nameOf(item));
+  }
 
   function draw() {
     const level = host.querySelector('[data-homelab-level]:not([hidden])');
@@ -136,86 +171,20 @@ export function initHomelabFigure(root = document) {
       return [];
     }
 
-    // The marker lets the style sheet give the list a fixed box before the
-    // measurement below. A narrow window keeps the list, because the rule that
-    // reads the marker lives inside the wide media query.
+    // The floor is read in natural flow, so the marker comes off first. A
+    // narrow window already shows the list this way.
+    host.removeAttribute('data-figure');
+    const width = host.getBoundingClientRect().width;
+    const floor = measureFloor(level, list);
+    const records = readLevel(level, list, names);
+    // The measured floor is the third input the module needs. Without tiles the
+    // module keeps its own default.
+    const layout = layoutLevel(records, floor === undefined ? { width } : { width, tileFloor: floor });
+
     host.setAttribute('data-figure', 'positioned');
-
-    const nodes = readNodes(list);
-    const nested = nodes.some((node) => node.children.length > 0);
-    const total = nodes.reduce((sum, node) => sum + subtreeWeight(node), 0);
-    // The list is a block, so its width is settled before its height is.
-    const width = list.getBoundingClientRect().width;
-    const flat = Math.ceil((MIN_TILE_AREA * total) / Math.max(width, 1));
-    let height = nested ? NESTED_HEIGHT : Math.min(NESTED_HEIGHT, Math.max(FLAT_HEIGHT, flat));
-
-    const frame = host.getBoundingClientRect();
-    list.style.setProperty('--figure-height', `${height}px`);
-    // The band that holds a device name is one number for the script and the
-    // style sheet, so a name can never be measured under a part by accident.
-    list.style.setProperty('--tile-header', `${HEADER}px`);
-    const area = list.getBoundingClientRect();
-
-    // The treemap can hand a tile a cell under the minimum. Growing that box
-    // would push it over a neighbour, so a level with small cells gets a taller
-    // figure instead. A level that still asks for more than the cap keeps the
-    // clamp, which is the only case where two boxes can touch.
-    const fits = (boxes) => boxes.every((box) => box.width >= MIN_BOX && box.height >= MIN_BOX);
-    const frameBox = { x: 0, y: 0, width: area.width, height };
-    let boxes = layoutTree(nodes, frameBox, 0);
-    while (!fits(boxes) && height < NESTED_HEIGHT) {
-      height = Math.min(height + FLAT_HEIGHT, NESTED_HEIGHT);
-      list.style.setProperty('--figure-height', `${height}px`);
-      boxes = layoutTree(nodes, { ...frameBox, height }, 0);
-    }
-    if (!fits(boxes)) boxes = layoutTree(nodes, { ...frameBox, height }, MIN_BOX);
-
-    const parent = parentIds(nodes);
-    const drawn = new Map();
-    // Whole pixels keep the style string short and the tile edges crisp.
-    const round = (value) => `${Math.round(value)}px`;
-    for (const one of boxes) {
-      const item = list.querySelector(`[data-node-id="${one.id}"]`);
-      if (!item) continue;
-      const above = drawn.get(parent.get(one.id)) ?? null;
-      item.style.setProperty('--tile-x', round(one.x - (above?.x ?? 0)));
-      item.style.setProperty('--tile-y', round(one.y - (above?.y ?? 0)));
-      item.style.setProperty('--tile-w', round(one.width));
-      item.style.setProperty('--tile-h', round(one.height));
-      drawn.set(one.id, one);
-    }
-
-    const left = area.left - frame.left;
-    const top = area.top - frame.top;
-    const centre = (one) => ({
-      x: left + one.x + one.width / 2,
-      y: top + one.y + one.height / 2,
-    });
-
-    const cables = [...level.querySelectorAll('[data-wire-id]')]
-      .map((item) => {
-        const from = drawn.get(item.dataset.wireFrom);
-        const to = drawn.get(item.dataset.wireTo);
-        let path = null;
-
-        // A cable is drawn when both of its ends are on this level. With one
-        // end here the cable is a row in the list instead, because a line that
-        // leaves a tile would run across the tile beside it.
-        if (from && to) {
-          const a = centre(from);
-          const b = centre(to);
-          path = `M ${a.x} ${a.y} L ${b.x} ${b.y}`;
-        }
-
-        if (!path) return null;
-        const line = doc.createElementNS(SVG_NS, 'path');
-        line.setAttribute('d', path);
-        return line;
-      })
-      .filter(Boolean);
-
-    svg?.replaceChildren(...cables);
-    return boxes;
+    writeLayout(level, list, layout);
+    drawWires(svg, host, list, layout);
+    return layout.tiles;
   }
 
   // A window changes size. The figure is already loaded by then, so a resize is
