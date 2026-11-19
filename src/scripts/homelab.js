@@ -63,6 +63,9 @@ function measureFloor(level, list) {
 // The module's answer, written on the elements that are already in the page.
 function writeLayout(level, list, layout) {
   list.style.setProperty('--figure-height', px(layout.height));
+  // The wire list is a sibling of the tile list, so it cannot read the height
+  // from the list. The level holds both, so the level carries it as well.
+  level.style.setProperty('--figure-height', px(layout.height));
 
   const topLevel = new Map(
     [...list.children].filter((item) => item.dataset.nodeId)

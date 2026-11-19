@@ -612,11 +612,17 @@ test('every connection names its kind in words', () => {
   assert.equal((html.match(/<dt[^>]*>TYPE<\/dt>/g) || []).length, wires);
   assert.equal((html.match(/<dd[^>]*>Slot<\/dd>/g) || []).length, 1);
 
-  const slots = (html.match(/Slot ·/g) || []).length;
-  const cables = (html.match(/Cable ·/g) || []).length;
+  // A row names its kind alone when both ends are tiles of its level, and the
+  // kind with the one peer that is not when they are not. Either way the row
+  // starts with the word Cable or Slot, so every row names its kind.
+  const kinds = (html.match(/class="tile-kind"[^>]*>(Cable|Slot)/g) || []).length;
   const rows = (html.match(/data-wire-id="/g) || []).length;
-  assert.equal(slots + cables, rows, 'every connection row names its kind');
+  assert.equal(kinds, rows, 'every connection row names its kind');
   assert.ok(rows > wires, 'a connection shows on more than one level');
+
+  // The tail carries the peer only when that peer is off the level, so no row
+  // keeps the old "A to B" form that the drawing never measured.
+  assert.doesNotMatch(html, /Cable · \w[^<]* to /, 'no row names both peers');
 });
 
 // The homelab records are public. They carry a model number and nothing that
@@ -653,6 +659,84 @@ test('the drawing is client-side, so no record is baked into the markup', () => 
   assert.match(source, /replaceChildren\(/);
   assert.doesNotMatch(source, /removeChild|\.innerHTML\s*=/);
   assert.doesNotMatch(source, /from '\.\.\/data\/layout\.js'/);
+});
+
+// The wide block draws the figure. The module is the approved reference, so
+// this check parses that block and holds every rule to the property the
+// module's answer lands on. A string distance would pass on a wrong rule and
+// break on a reformat, so the check reads the declarations instead.
+function styleRules(block) {
+  const body = block.replace(/\/\*[\s\S]*?\*\//g, '');
+  return [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selectors, declarations]) => ({
+    selectors: selectors.trim(),
+    declarations: Object.fromEntries(
+      [...declarations.matchAll(/([a-z-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]),
+    ),
+  }));
+}
+
+function braceBlock(text, start) {
+  const open = text.indexOf('{', start);
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === '{') depth += 1;
+    if (text[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return text.slice(open + 1, i);
+    }
+  }
+  return '';
+}
+
+test('the wide block places a box, a part and the figure from the module answer', () => {
+  const styles = readFileSync(join('src', 'components', 'Homelab.astro'), 'utf8');
+  const at = styles.indexOf(`@media (min-width: ${wideMin}px)`);
+  assert.ok(at > -1, 'the wide block exists');
+  const rules = styleRules(braceBlock(styles, at));
+
+  const bodyOf = (matcher, why) => {
+    const found = rules.find((rule) => matcher.test(rule.selectors));
+    assert.ok(found, why);
+    return found.declarations;
+  };
+
+  // A box takes all four edges of its own rectangle.
+  const box = bodyOf(
+    /^\[data-figure='positioned'\] \.homelab-wire-list li\[data-wire-id\]$/,
+    'a rule places the connection boxes',
+  );
+  assert.equal(box.left, 'var(--box-x)', 'a box starts at its own x');
+  assert.equal(box.top, 'var(--box-y)', 'a box starts at its own y');
+  assert.equal(box.width, 'var(--box-w)', 'a box takes its own width');
+  assert.equal(box.height, 'var(--box-h)', 'a box takes its own height');
+
+  // The tile rule carries no child selector, so it is the one that sets the
+  // column. The part rule is looked up on its own below.
+  const tile = bodyOf(/^:global\(\[data-figure='positioned'\] li\[data-node-id\]\)$/, 'a rule places the tiles');
+  assert.equal(tile.left, 'var(--tile-x)', 'a tile starts at its own x');
+  assert.equal(tile.top, 'var(--tile-y)', 'a tile starts at its own y');
+  assert.equal(tile.width, 'var(--tile-w)', 'a tile takes its own width');
+  assert.equal(tile.height, 'var(--tile-h)', 'a tile takes its own height');
+
+  // Both lists read the one height the script writes on the level.
+  const nodes = bodyOf(/^\[data-figure='positioned'\] \.homelab-nodes$/, 'the tile list takes a height');
+  assert.equal(nodes.height, 'var(--figure-height, 24rem)', 'the figure height comes from the script');
+
+  // The box link matches the numbers the module wrapped its label with.
+  const link = bodyOf(
+    /^\[data-figure='positioned'\] \.homelab-wire-list li\[data-wire-id\] > \.tile$/,
+    'a rule aligns the box link to the module',
+  );
+  assert.equal(link['padding-inline'], '0.4375rem', 'the box text inset is 16 px');
+  assert.equal(link['line-height'], '1rem', 'a box line is 16 px');
+  assert.equal(link.gap, '0', 'the name and the tail have no gap');
+
+  // A part is no column, so it keeps the flow size inside the box that holds
+  // it. Without these the script's tile size would shrink the part to a point.
+  const part = bodyOf(/\[data-node-children\] > li\[data-node-id\]/, 'a rule sizes the parts');
+  assert.equal(part.position, 'static', 'a part stays in the flow');
+  assert.equal(part.width, 'auto', 'a part takes the box width');
+  assert.equal(part.height, 'auto', 'a part takes its own height');
 });
 
 test('every project carries one intro line and no screen-size text swap', () => {

@@ -32,6 +32,16 @@ const kindFor = (level, node) =>
 // Not every connection carries a cable. A card in a dock slot says so.
 const WIRE_TYPES = { cable: 'Cable', slot: 'Slot' };
 const wireType = (kind) => WIRE_TYPES[kind] ?? kind;
+// A box label names the kind, then the one peer that is not a tile of this
+// level. When both ends are tiles, the peer is the page itself, so the kind
+// stands alone. The drawing measures this same text, so the two always agree.
+const wireTail = (wire, tiles) => {
+  const kind = wireType(wire.kind);
+  const onLevel = new Set(tiles.map((node) => node.id));
+  if (onLevel.has(wire.from.device) && onLevel.has(wire.to.device)) return kind;
+  const peer = onLevel.has(wire.from.device) ? wire.toNode : wire.fromNode;
+  return `${kind} · ${peer.name}`;
+};
 // A product link shows its host, which names where the link goes.
 const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
 ---
@@ -80,9 +90,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
                 >
                   <a class="tile" href={wireHref(wire.id)}>
                     <span class="tile-name">{wire.name}</span>
-                    <span class="tile-kind">
-                      {wireType(wire.kind)} · {wire.fromNode.name} to {wire.toNode.name}
-                    </span>
+                    <span class="tile-kind">{wireTail(wire, tilesFor(level))}</span>
                   </a>
                 </li>
               ))}
@@ -321,6 +329,39 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
   @media (min-width: 1150px) {
     [data-figure='positioned'] .homelab-wires {
       display: block;
+      /* The paths sit over the boxes, so a line that stops at an edge stays
+         visible. The layer takes no pointer events, so the boxes still work. */
+      z-index: 1;
+    }
+
+    /* The tile list and the wire list must start at the same point. The drawing
+       measures every wire from the top left corner of the tile list, so the two
+       lists share one grid cell and the heading, the summary and the detail
+       keep a row of their own above and below. */
+    [data-figure='positioned'] .homelab-level:not([hidden]) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    [data-figure='positioned'] .homelab-level > * {
+      grid-column: 1;
+    }
+
+    [data-figure='positioned'] .homelab-heading {
+      grid-row: 1;
+    }
+
+    [data-figure='positioned'] .homelab-summary {
+      grid-row: 2;
+    }
+
+    [data-figure='positioned'] .homelab-nodes,
+    [data-figure='positioned'] .homelab-wire-list {
+      grid-row: 3;
+    }
+
+    [data-figure='positioned'] .homelab-detail {
+      grid-row: 4;
     }
 
     [data-figure='positioned'] .homelab-nodes {
@@ -332,6 +373,47 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
       margin: 0;
     }
 
+    /* The wire list covers the tile list, so every box sits at the place the
+       drawing gives it. The section carries the same height, because the wire
+       list is a sibling of the tile list and not its child. The layer takes no
+       pointer events, so a tile under it still takes a click. */
+    [data-figure='positioned'] .homelab-wire-list {
+      display: block;
+      position: relative;
+      height: var(--figure-height, 24rem);
+      margin: 0;
+      pointer-events: none;
+    }
+
+    /* One connection row becomes one box, in the column of the device it
+       leaves. The script writes all four edges. A box takes pointer events
+       again, because it is a link of its own. */
+    [data-figure='positioned'] .homelab-wire-list li[data-wire-id] {
+      position: absolute;
+      left: var(--box-x);
+      top: var(--box-y);
+      width: var(--box-w);
+      height: var(--box-h);
+      pointer-events: auto;
+    }
+
+    /* A row is a box on a wide screen and a plain line on a narrow one. The
+       module wraps its label at 8.4 px per character, the width of 0.875rem,
+       so the box keeps the height the module gave it. */
+    [data-figure='positioned'] .homelab-wire-list .tile-name {
+      font-size: 0.875rem;
+    }
+
+    /* The module wraps a box label at 8.4 px per character inside a 16 px
+       inset, and each of its lines is 16 px tall with no gap. The box link
+       matches those numbers, so the text it shows is the text the module
+       measured and the box height it was given is the height the text needs. */
+    [data-figure='positioned'] .homelab-wire-list li[data-wire-id] > .tile {
+      padding-inline: 0.4375rem;
+      line-height: 1rem;
+      gap: 0;
+    }
+
     /* A part sits inside the box of the device that holds it. The layout
        already keeps the top band clear, so the list covers the whole box. */
     :global([data-figure='positioned'] [data-node-children]) {
@@ -339,6 +421,14 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
       position: absolute;
       inset: 0;
       margin: 0;
+    }
+
+    /* A part is no column of the level, so it takes its own size inside the box
+       that holds it and never the size the script gave to that box. */
+    :global([data-figure='positioned'] [data-node-children] > li[data-node-id]) {
+      position: static;
+      width: auto;
+      height: auto;
     }
 
     /* A tile that holds parts keeps its name in that band and gives the rest of
