@@ -48,18 +48,6 @@ function readLevel(level, list, names) {
   return { kind: level.dataset.levelKind, nodes, wires };
 }
 
-// The tile floor: the bottom edge of the deepest tile on the level, measured
-// from the top of the list. A tile that holds parts is taller, so this is read
-// once, in natural flow, before the level is positioned.
-function measureFloor(level, list) {
-  const items = level.querySelectorAll('li[data-node-id]');
-  if (items.length === 0) return undefined;
-  const top = list.getBoundingClientRect().top;
-  let bottom = 0;
-  for (const item of items) bottom = Math.max(bottom, item.getBoundingClientRect().bottom - top);
-  return Math.round(bottom);
-}
-
 // The module's answer, written on the elements that are already in the page.
 function writeLayout(level, list, layout) {
   list.style.setProperty('--figure-height', px(layout.height));
@@ -178,11 +166,10 @@ export function initHomelabFigure(root = document) {
     // narrow window already shows the list this way.
     host.removeAttribute('data-figure');
     const width = host.getBoundingClientRect().width;
-    const floor = measureFloor(level, list);
     const records = readLevel(level, list, names);
-    // The measured floor is the third input the module needs. Without tiles the
-    // module keeps its own default.
-    const layout = layoutLevel(records, floor === undefined ? { width } : { width, tileFloor: floor });
+    // The module owns the tile floor. Its default is one tile row, so a tile
+    // that holds parts never moves the boxes and the pins hold.
+    const layout = layoutLevel(records, { width });
 
     host.setAttribute('data-figure', 'positioned');
     writeLayout(level, list, layout);

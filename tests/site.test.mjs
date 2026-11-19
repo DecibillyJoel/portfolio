@@ -737,6 +737,16 @@ test('the wide block places a box, a part and the figure from the module answer'
   assert.equal(part.position, 'static', 'a part stays in the flow');
   assert.equal(part.width, 'auto', 'a part takes the box width');
   assert.equal(part.height, 'auto', 'a part takes its own height');
+
+  // The floor is an INPUT, and the module's own default is one tile row. The
+  // adapter must hand the module the width alone. A measured floor is wrong:
+  // the narrow list wraps, and a nested part is not a row. This check fails on
+  // the floor defect, which no rule check can see.
+  const source = readFileSync(join('src', 'scripts', 'homelab.js'), 'utf8');
+  const call = source.match(/layoutLevel\(records[^)]*\)/);
+  assert.ok(call, 'the adapter asks the module for the drawing');
+  assert.doesNotMatch(call[0], /tileFloor/, 'the adapter leaves the floor to the module, so it is one tile row');
+  assert.doesNotMatch(source, /measureFloor/, 'the adapter measures no floor');
 });
 
 test('every project carries one intro line and no screen-size text swap', () => {

@@ -385,6 +385,30 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
       pointer-events: none;
     }
 
+    /* A part band takes the same left-aligned name the parent band takes, so
+       the two agree. */
+    :global([data-figure='positioned'] [data-node-children] .tile) {
+      text-align: left;
+    }
+
+    /* A plain tile carries a name and a kind, and nothing sits below it. The
+       module sizes a tile from the same numbers it wraps the name with: a 16 px
+       inset, a 16 px line and no gap. A tile that takes those numbers fits its
+       own box, so no name leaves the border. The plain-tile metrics are the
+       module's, and the module constants stay as the spec pins them. */
+    :global([data-figure='positioned'] li[data-node-id]:not(:has(> [data-node-children])) > .tile) {
+      padding: 0.4375rem;
+      line-height: 1rem;
+      gap: 0;
+    }
+
+    /* A box label is a box, so a long word waits for a space and never breaks
+       inside itself. The tile name may break, because a tile name is a name. */
+    [data-figure='positioned'] .homelab-wire-list li[data-wire-id] > .tile .tile-name,
+    [data-figure='positioned'] .homelab-wire-list li[data-wire-id] > .tile .tile-kind {
+      overflow-wrap: normal;
+    }
+
     /* One connection row becomes one box, in the column of the device it
        leaves. The script writes all four edges. A box takes pointer events
        again, because it is a link of its own. */
@@ -414,12 +438,13 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
       gap: 0;
     }
 
-    /* A part sits inside the box of the device that holds it. The layout
-       already keeps the top band clear, so the list covers the whole box. */
+    /* A part sits inside the box of the device that holds it, below the band
+       that carries the device name. The list stays in the flow under that
+       band, so the first part always starts at the band's own bottom edge and
+       a name that wraps can never push a part. */
     :global([data-figure='positioned'] [data-node-children]) {
       display: block;
-      position: absolute;
-      inset: 0;
+      position: static;
       margin: 0;
     }
 
@@ -431,16 +456,19 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
       height: auto;
     }
 
-    /* A tile that holds parts keeps its name in that band and gives the rest of
-       the box to them. The band is one row, so a long name cannot push a part. */
+    /* A tile that holds parts keeps its name in a band and gives the rest of
+       the box to them. The band takes its own height, so a name that wraps
+       stays inside it and the parts start at the band's bottom edge. The band
+       keeps the name and the kind on one row, so it stays short. */
     :global(
       [data-figure='positioned'] li[data-node-id]:has(> [data-node-children]) > .tile
     ) {
+      flex: none;
+      height: auto;
       flex-direction: row;
       align-items: center;
       justify-content: flex-start;
       gap: 0.5rem;
-      height: var(--tile-header, 0);
       text-align: left;
     }
 
