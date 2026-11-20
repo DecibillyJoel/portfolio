@@ -28,14 +28,9 @@ function report(level) {
   const kind = level.dataset.levelKind;
   if (kind === 'group') return `${heading}, ${plural(nodes, 'device', 'devices')}.`;
   if (kind === 'device') {
-    // The parts of a device are tiles inside its own tile. The count reads the
-    // part links under the marker, so it does not count the device's own tile.
-    // A device with neither part nor connection says its name alone.
-    const parts = level.querySelectorAll('[data-homelab-parts] a').length;
-    const said = [];
-    if (parts > 0) said.push(plural(parts, 'part', 'parts'));
-    if (wires > 0) said.push(plural(wires, 'connection', 'connections'));
-    return said.length === 0 ? `${heading}.` : `${heading}, ${said.join(', ')}.`;
+    // A device page draws its own tile and its connection rows. A device with
+    // no connection says its name alone.
+    return wires === 0 ? `${heading}.` : `${heading}, ${plural(wires, 'connection', 'connections')}.`;
   }
   if (kind === 'wire') return `${heading}, ${plural(nodes, 'endpoint', 'endpoints')}.`;
   return `${plural(nodes, 'group', 'groups')}.`;

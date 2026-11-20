@@ -20,17 +20,15 @@ const nameOf = (item) =>
 // unknown group is null, which is what the module's lean rule expects.
 const groupOrder = (value) => (value === undefined || value === '' ? null : Number(value));
 
-// One node record, in the shape layoutLevel reads. The parts count is the
-// number of tiles nested inside this one.
+// One node record, in the shape layoutLevel reads.
 const nodeOf = (item) => ({
   id: item.dataset.nodeId,
   name: nameOf(item),
   weight: Number(item.dataset.nodeWeight) || 1,
-  parts: item.querySelectorAll('[data-node-children] li[data-node-id]').length,
 });
 
 // The visible level's records, read from the markup. The tiles are the direct
-// children of the level's list, because a part is not a column of the level.
+// children of the level's list.
 function readLevel(level, list, names) {
   const nodes = [...list.children].filter((item) => item.dataset.nodeId).map(nodeOf);
   const wires = [...level.querySelectorAll('[data-wire-id]')].map((item) => ({
@@ -66,14 +64,6 @@ function writeLayout(level, list, layout) {
     item.style.setProperty('--tile-y', px(tile.y));
     item.style.setProperty('--tile-w', px(tile.width));
     item.style.setProperty('--tile-h', px(tile.height));
-  }
-
-  // A part is not a column of the level. It sits inside the tile that holds it,
-  // so its place is the origin of that tile and the CSS gives it the room. The
-  // module returns no geometry for a part, and the adapter adds none.
-  for (const part of list.querySelectorAll('[data-node-children] li[data-node-id]')) {
-    part.style.setProperty('--tile-x', '0px');
-    part.style.setProperty('--tile-y', '0px');
   }
 
   const rows = new Map(
@@ -167,8 +157,8 @@ export function initHomelabFigure(root = document) {
     host.removeAttribute('data-figure');
     const width = host.getBoundingClientRect().width;
     const records = readLevel(level, list, names);
-    // The module owns the tile floor. Its default is one tile row, so a tile
-    // that holds parts never moves the boxes and the pins hold.
+    // The module owns the tile floor. Its default is one tile row, so the
+    // boxes sit below the tile band and the pins hold.
     const layout = layoutLevel(records, { width });
 
     host.setAttribute('data-figure', 'positioned');

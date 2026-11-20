@@ -27,32 +27,6 @@ test('the root level holds the groups in order', () => {
   );
 });
 
-test('a sub-device nests under its parent and leaves its group level', () => {
-  const t = buildHomelabTree({ groups: [g('g1')], devices: [d('a'), d('b', { parent: 'a' })], wires: [] });
-  const group = t.levels.find((l) => l.kind === 'group');
-  assert.deepEqual(
-    group.nodes.map((n) => n.id),
-    ['a'],
-  );
-  assert.deepEqual(
-    group.nodes[0].children.map((n) => n.id),
-    ['b'],
-  );
-});
-
-test('the child order comes from order, not from the file order', () => {
-  const t = buildHomelabTree({
-    groups: [g('g1')],
-    devices: [d('a'), d('b', { parent: 'a', order: 20 }), d('c', { parent: 'a', order: 5 })],
-    wires: [],
-  });
-  const a = t.devicesById.a;
-  assert.deepEqual(
-    a.children.map((n) => n.id),
-    ['c', 'b'],
-  );
-});
-
 test('a device level lists every wire that touches it, in order', () => {
   const t = buildHomelabTree({
     groups: [g('g1')],
@@ -69,7 +43,7 @@ test('a device level lists every wire that touches it, in order', () => {
 test('the levels run root, groups, devices, wires', () => {
   const t = buildHomelabTree({
     groups: [g('g1'), g('g2', 20)],
-    devices: [d('a'), d('b', { parent: 'a' })],
+    devices: [d('a'), d('b')],
     wires: [w('w1', 'a', 'b')],
   });
   assert.deepEqual(
@@ -103,29 +77,6 @@ test('a device that names no group raises', () => {
 
 test('a duplicate device id raises', () => {
   throws(() => buildHomelabTree({ groups: [g('g1')], devices: [d('a'), d('a')], wires: [] }), /a/);
-});
-
-test('a parent cycle raises', () => {
-  throws(
-    () => buildHomelabTree({ groups: [g('g1')], devices: [d('a', { parent: 'b' }), d('b', { parent: 'a' })], wires: [] }),
-    /cycle/,
-  );
-});
-
-test('a device that names itself as its parent raises', () => {
-  throws(() => buildHomelabTree({ groups: [g('g1')], devices: [d('a', { parent: 'a' })], wires: [] }), /cycle/);
-});
-
-test('a parent in another group raises', () => {
-  throws(
-    () =>
-      buildHomelabTree({
-        groups: [g('g1'), g('g2', 20)],
-        devices: [d('a', { group: 'g1' }), d('b', { group: 'g2', parent: 'a' })],
-        wires: [],
-      }),
-    /group/,
-  );
 });
 
 test('an id shared by two records raises', () => {

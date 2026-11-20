@@ -449,19 +449,6 @@ function homelabIds(collection) {
     .map((name) => name.slice(0, -3));
 }
 
-function homelabRecord(collection, id) {
-  return readFileSync(join(HOMELAB_CONTENT, collection, `${id}.md`), 'utf8');
-}
-
-// A record's frontmatter is the block between the first and the second `---`
-// line. A body line that reads `parent:` must not count as a record field.
-function homelabFrontmatter(text) {
-  const lines = text.split('\n');
-  const open = lines.indexOf('---');
-  const close = lines.indexOf('---', open + 1);
-  return open > -1 && close > open ? lines.slice(open + 1, close).join('\n') : '';
-}
-
 // The built page holds one section per level. A section runs to the next
 // section start, so a count can name one level shape.
 function homelabLevelSections(html) {
@@ -485,26 +472,9 @@ test('the homelab view mounts every group, device and wire as a link', () => {
   for (const id of devices) assert.match(html, new RegExp(`data-node-id="${id}"`), `missing the tile for device ${id}`);
   for (const id of wires) assert.match(html, new RegExp(`data-wire-id="${id}"`), `missing wire ${id}`);
 
-  // A part is a device record whose frontmatter names a parent. Read the
-  // frontmatter only, so a body line that starts `parent:` does not false-count.
-  const parentOf = {};
-  for (const id of devices) {
-    const parent = homelabFrontmatter(homelabRecord('homelab-devices', id)).match(/^parent:\s*(\S+)/m);
-    if (parent) parentOf[id] = parent[1];
-  }
-  const parts = devices.filter((id) => parentOf[id]);
-  // A device page draws its own tile and one nested tile per descendant. The
-  // expected count comes from the records, so one lost own-tile shows here.
-  const deviceTiles = devices.reduce(
-    (total, id) =>
-      total +
-      1 +
-      devices.filter((other) => {
-        for (let parent = parentOf[other]; parent; parent = parentOf[parent]) if (parent === id) return true;
-        return false;
-      }).length,
-    0,
-  );
+  // A device page draws its own tile and no other tile. The expected count
+  // comes from the records, so one lost own-tile shows here.
+  const deviceTiles = devices.length;
 
   // The tiles sit on four level shapes. Split the count, so a tile that moves
   // from a device page to another level cannot cancel out in one total.
@@ -514,7 +484,7 @@ test('the homelab view mounts every group, device and wire as a link', () => {
     sectionsOfKind(kind).reduce((n, one) => n + (one.body.match(/data-node-id="/g) || []).length, 0);
   assert.equal(tilesOn('root'), groups.length, 'one group tile on the root level');
   assert.equal(tilesOn('group'), devices.length, 'every device once on its group level');
-  assert.equal(tilesOn('device'), deviceTiles, 'each device page holds its own tile and its parts');
+  assert.equal(tilesOn('device'), deviceTiles, 'each device page holds its own tile');
   assert.equal(tilesOn('wire'), 2 * wires.length, 'both endpoints on every wire level');
 
   // A device page that loses its own tile changes no other page, so read each
@@ -558,7 +528,7 @@ test('the homelab figure holds one wire layer, one status line, and the approved
   assert.match(html, /Each connection opens on its own, and each connection links to the device at its other end\./);
 });
 
-// A device page draws the device itself as one tile, with its parts inside it.
+// A device page draws the device itself as one tile.
 // The level element already carries the device id, so the page is read from
 // there rather than from an id the markup never had.
 test('a device page draws the device itself as its one tile', () => {
@@ -569,38 +539,6 @@ test('a device page draws the device itself as its one tile', () => {
   assert.ok(page, 'the device page is one level');
 
   assert.match(page, /data-node-id="um890-pro"[^>]*>[\s\S]*?<a class="tile" href="#homelab\/device\/um890-pro"/);
-  assert.match(page, /data-node-id="um890-pro"[\s\S]*?data-node-children/);
-});
-
-// A part belongs to the device that holds it. The part is a tile inside its
-// parent's tile, so the group level counts one tile for the parent and none for
-// the part.
-test('a device that holds parts nests them inside its own tile', () => {
-  const html = readIndex();
-  const start = html.indexOf('data-node-id="um890-pro"');
-  assert.ok(start > -1, 'the parent device is a tile');
-
-  const nested = html.indexOf('data-node-children', start);
-  const sibling = html.indexOf('data-node-id="graphics-card"', start);
-  assert.ok(nested > -1, 'the parent tile carries the parts list');
-  assert.ok(nested < sibling, 'the parts list sits inside the parent tile');
-
-  const parts = [...html.slice(nested, sibling).matchAll(/data-node-id="([a-z0-9-]+)"/g)].map(
-    (one) => one[1],
-  );
-  assert.deepEqual(parts.sort(), ['oculink-adapter', 'um890-pro-ram', 'um890-pro-storage']);
-
-  // Every part shows in three shapes and no more: nested in its parent on the
-  // group level, nested in its parent on the parent's own page, and as the one
-  // tile of its own page. The guard covers every part record, so a part outside
-  // the um890-pro subtree is pinned too.
-  const allParts = homelabIds('homelab-devices').filter((id) =>
-    /^parent:/m.test(homelabFrontmatter(homelabRecord('homelab-devices', id))),
-  );
-  assert.ok(allParts.length > parts.length, 'the guard reaches past the um890-pro subtree');
-  for (const id of allParts) {
-    assert.equal((html.match(new RegExp(`data-node-id="${id}"`, 'g')) || []).length, 3, id);
-  }
 });
 
 // A connection says what holds it together: a cable, or a slot. The word shows
@@ -688,7 +626,7 @@ function braceBlock(text, start) {
   return '';
 }
 
-test('the wide block places a box, a part and the figure from the module answer', () => {
+test('the wide block places a box and the figure from the module answer', () => {
   const styles = readFileSync(join('src', 'components', 'Homelab.astro'), 'utf8');
   const at = styles.indexOf(`@media (min-width: ${wideMin}px)`);
   assert.ok(at > -1, 'the wide block exists');
@@ -731,22 +669,23 @@ test('the wide block places a box, a part and the figure from the module answer'
   assert.equal(link['line-height'], '1rem', 'a box line is 16 px');
   assert.equal(link.gap, '0', 'the name and the tail have no gap');
 
-  // A part is no column, so it keeps the flow size inside the box that holds
-  // it. Without these the script's tile size would shrink the part to a point.
-  const part = bodyOf(/\[data-node-children\] > li\[data-node-id\]/, 'a rule sizes the parts');
-  assert.equal(part.position, 'static', 'a part stays in the flow');
-  assert.equal(part.width, 'auto', 'a part takes the box width');
-  assert.equal(part.height, 'auto', 'a part takes its own height');
-
   // The floor is an INPUT, and the module's own default is one tile row. The
   // adapter must hand the module the width alone. A measured floor is wrong:
-  // the narrow list wraps, and a nested part is not a row. This check fails on
-  // the floor defect, which no rule check can see.
+  // the narrow list wraps at another height. This check fails on the floor
+  // defect, which no rule check can see.
   const source = readFileSync(join('src', 'scripts', 'homelab.js'), 'utf8');
   const call = source.match(/layoutLevel\(records[^)]*\)/);
   assert.ok(call, 'the adapter asks the module for the drawing');
   assert.doesNotMatch(call[0], /tileFloor/, 'the adapter leaves the floor to the module, so it is one tile row');
   assert.doesNotMatch(source, /measureFloor/, 'the adapter measures no floor');
+
+  // A device holds no parts (spec section 11a). The tile band is level
+  // everywhere, so no part rule and no parent-band rule survives here.
+  assert.doesNotMatch(styles, /data-node-children/, 'no component rule names a nested tile');
+  assert.doesNotMatch(styles, /:has\(/, 'no parent-band rule survives');
+  const html = readIndex();
+  assert.doesNotMatch(html, /data-node-children/, 'no tile nests another tile');
+  assert.doesNotMatch(html, /data-homelab-parts/, 'no markup declares parts');
 });
 
 test('every project carries one intro line and no screen-size text swap', () => {

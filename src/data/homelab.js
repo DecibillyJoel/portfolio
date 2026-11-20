@@ -59,8 +59,6 @@ function deviceNode(entry) {
     order: data.order ?? 0,
     body: entry.body ?? '',
     group: refId(data.group),
-    parent: refId(data.parent) ?? null,
-    children: [],
   };
 }
 
@@ -92,28 +90,8 @@ function wireNode(entry, devicesById) {
   };
 }
 
-// Walk the whole parent chain once. A cycle, a missing parent and a parent in
-// another group all raise here rather than dropping the record.
-function checkParentChain(node, devicesById) {
-  const seen = new Set([node.id]);
-  let current = node;
-  while (current.parent) {
-    const parent = devicesById[current.parent];
-    if (!parent) throw new HomelabDataError(`device "${node.id}" names no parent "${current.parent}"`);
-    if (seen.has(parent.id)) throw new HomelabDataError(`device "${node.id}" sits in a parent cycle`);
-    seen.add(parent.id);
-    if (parent.group !== node.group) {
-      throw new HomelabDataError(
-        `device "${node.id}" sits in group "${node.group}" but its parent sits in group "${parent.group}"`,
-      );
-    }
-    current = parent;
-  }
-}
-
 const sortNodes = (nodes) => {
   nodes.sort(byOrder);
-  for (const node of nodes) sortNodes(node.children);
 };
 
 export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {}) {
@@ -140,12 +118,8 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
   for (const node of Object.values(devicesById)) {
     if (!groupsById[node.group]) throw new HomelabDataError(`device "${node.id}" names no group "${node.group}"`);
   }
-  for (const node of Object.values(devicesById)) checkParentChain(node, devicesById);
 
-  for (const node of Object.values(devicesById)) {
-    if (node.parent) devicesById[node.parent].children.push(node);
-    else groupsById[node.group].nodes.push(node);
-  }
+  for (const node of Object.values(devicesById)) groupsById[node.group].nodes.push(node);
 
   const orderedGroups = Object.values(groupsById).sort(byOrder);
   for (const group of orderedGroups) sortNodes(group.nodes);
@@ -177,10 +151,9 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
       id: node.id,
       heading: node.name,
       node,
-      nodes: node.children,
+      nodes: [node],
       wires: wiresByDevice[node.id] ?? [],
     });
-    for (const child of node.children) walkDevice(child);
   };
   for (const group of orderedGroups) for (const node of group.nodes) walkDevice(node);
 

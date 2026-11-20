@@ -36,26 +36,26 @@ test('entering the human interface group shows its devices', async ({ page }) =>
   await expect(status(page)).toHaveText('Human interface devices, 8 devices.');
 });
 
-test('parts sit inside the tile of the device that holds them', async ({ page }) => {
+test('a group level draws each device as one tile, with no part inside', async ({ page }) => {
   await page.goto('/#homelab');
 
   await tile(page, 'system-components').click();
 
-  const parent = tileBox(page, 'um890-pro');
-  await expect(parent.locator('[data-node-children] [data-node-id="um890-pro-ram"]')).toBeVisible();
-  await expect(parent.locator('[data-node-children] [data-node-id="oculink-adapter"]')).toBeVisible();
-  // A part belongs to its parent and is not also a tile of the group.
-  await expect(shown(page).locator('[data-node-id="um890-pro-ram"]')).toHaveCount(1);
-  await expect(status(page)).toHaveText('System components, 7 devices.');
+  await expect(tileBox(page, 'um890-pro')).toBeVisible();
+  await expect(tileBox(page, 'graphics-card')).toBeVisible();
+  await expect(shown(page).locator('[data-node-id="um890-pro-ram"]')).toHaveCount(0);
+  await expect(status(page)).toHaveText('System components, 4 devices.');
+  await page.goto('/#homelab/group/system-interface-devices');
+  await expect(shown(page).locator('[data-node-id="memory-card"]')).toHaveCount(0);
+  await expect(status(page)).toHaveText('System interface devices, 6 devices.');
 });
 
-test('a device level reports its wires and links its parts', async ({ page }) => {
+test('a device level reports its wires', async ({ page }) => {
   await page.goto('/#homelab/device/um890-pro');
 
   await expect(levelById(page, 'um890-pro')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
-  await expect(shown(page).locator('a[href="#homelab/device/um890-pro-ram"]')).toBeVisible();
-  await expect(status(page)).toHaveText('UM890 Pro, 3 parts, 6 connections.');
+  await expect(status(page)).toHaveText('UM890 Pro, 6 connections.');
 });
 
 test('a device with nothing attached says its name alone', async ({ page }) => {
@@ -160,7 +160,7 @@ test('the status line announces the level politely', async ({ page }) => {
   await page.goto('/#homelab');
   await expect(page.locator('[data-homelab-status]')).toHaveAttribute('role', 'status');
   await page.locator('a[href="#homelab/group/system-components"]').click();
-  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 7 devices.');
+  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 4 devices.');
 });
 
 // The figure writes a box for every tile and a path for every cable. The boxes
@@ -218,20 +218,16 @@ test('at 1280 x 720 the tiles take the panel width and stay inside it', async ({
         item.dataset.nodeId,
         Math.round(item.getBoundingClientRect().height),
         Math.round(item.querySelector('a').getBoundingClientRect().height),
-        item.querySelector('[data-node-children]') ? 1 : 0,
       ]),
     );
-  for (const [id, tileHeight, linkHeight, holds] of filled) {
-    // A tile that holds a part is taller than its link on purpose: the part sits
-    // inside the box, below the name.
-    if (holds) continue;
+  for (const [id, tileHeight, linkHeight] of filled) {
     expect(Math.abs(tileHeight - linkHeight), `${id} fills its box`).toBeLessThanOrEqual(1);
+    expect(tileHeight, `${id} takes one tile row`).toBeGreaterThan(40);
   }
 
   // One level puts its tiles in one row, so the strip is no taller than its
   // tallest tile. A figure that measured its own text would stack them into a
-  // tall column of near empty boxes instead. The tallest tile here holds a
-  // part inside its box, which is why the row is taller than one plain tile.
+  // tall column of near empty boxes instead.
   const list = await shown(page).locator('[data-homelab-nodes]').boundingBox();
   const tallest = Math.max(...laid.map(([, , , height]) => parseInt(height, 10)));
   expect(list.height, 'a level is one row, not a column').toBeLessThanOrEqual(tallest + 40);
@@ -286,6 +282,10 @@ test('a resize from narrow to wide positions the tiles with no new request', asy
   expect(requests.filter((url) => /\/_astro\//.test(url)).length).toBe(0);
 });
 
+// A FAILING assertion until Task 7 rewrites the drawing tests (ruling R2). A
+// device holds no parts any more (spec section 11a), so this test reads boxes
+// that the page no longer draws. It stays here so the removal window matches
+// the ruling, and Task 7 replaces it with the new drawing assertions.
 test('a part sits inside the box of the device that holds it, under its name', async ({
   page,
 }) => {

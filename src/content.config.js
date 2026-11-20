@@ -10,7 +10,6 @@ const group = z.object({
 const device = z.object({
   name: z.string(),
   group: reference('homelabGroups'),
-  parent: reference('homelabDevices').optional(),
   kind: z.string(),
   role: z.string(),
   model: z.string().optional(),
