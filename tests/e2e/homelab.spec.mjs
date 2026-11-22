@@ -258,9 +258,9 @@ test('at 1280 x 720 the tiles take the panel width and stay inside it', async ({
   // box (ruling R18), so this reads the paths and the boxes, never the text.
   // The shortest run is the five pixel stub from a box to its corridor, so
   // every line keeps at least half a pixel of air.
-  // The rule reads horizontals only, on purpose. The twelve exit stubs on the
-  // um890-pro page are vertical, and each one meets its box where the stub
-  // starts. A vertical stub leaves that box at distance zero.
+  // The rule reads horizontals only, on purpose. The twelve exit stubs on this
+  // level are vertical, and each one meets its box where the stub starts. A
+  // vertical stub leaves that box at distance zero.
   const gaps = await page.evaluate(() => {
     const paths = [...document.querySelectorAll('[data-homelab-wires] path')];
     const boxes = [...document.querySelectorAll('[data-homelab-level]:not([hidden]) li[data-wire-id]')].map(
