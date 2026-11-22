@@ -649,7 +649,7 @@ test('the wide block places a box and the figure from the module answer', () => 
   assert.equal(box.height, 'var(--box-h)', 'a box takes its own height');
 
   // The tile rule carries no child selector, so it is the one that sets the
-  // column. The part rule is looked up on its own below.
+  // column.
   const tile = bodyOf(/^:global\(\[data-figure='positioned'\] li\[data-node-id\]\)$/, 'a rule places the tiles');
   assert.equal(tile.left, 'var(--tile-x)', 'a tile starts at its own x');
   assert.equal(tile.top, 'var(--tile-y)', 'a tile starts at its own y');

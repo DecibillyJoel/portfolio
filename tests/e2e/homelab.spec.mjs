@@ -14,6 +14,9 @@ const tile = (page, id) => shown(page).locator(`[data-node-id="${id}"] > a`);
 // the item, so a size or placement assertion reads the item.
 const tileBox = (page, id) => shown(page).locator(`[data-node-id="${id}"]`);
 const wireTile = (page, id) => shown(page).locator(`[data-wire-id="${id}"] a`);
+// A connection row is the list item that carries the box the figure draws. The
+// figure position is read from the item, so an assertion reads its bounding box.
+const boxBox = (page, id) => shown(page).locator(`[data-wire-id="${id}"]`).boundingBox();
 
 test('the root level shows three groups and hides every other level', async ({ page }) => {
   await page.goto('/#homelab');
@@ -72,10 +75,15 @@ test('a wire opened directly links both of its endpoints', async ({ page }) => {
   await expect(detail.locator('a[href="#homelab/device/deg1-dock"]')).toBeVisible();
   await expect(status(page)).toHaveText('Oculink cable, 2 endpoints.');
 
-  // Both ends are on screen, so the cable is drawn between the two tiles.
-  const cable = page.locator('[data-homelab-wires] path');
-  await expect(cable).toHaveCount(1);
-  expect(await cable.evaluate((item) => item.getTotalLength())).toBeGreaterThan(0);
+  // Both ends are on screen, so the drawing holds the run that reaches the
+  // other tile. The adapter draws every segment of the level as its own path,
+  // so the run is read by its class and not by the count of every path.
+  const run = page.locator('[data-homelab-wires] path.wire');
+  expect(await run.count()).toBeGreaterThan(1);
+  const longest = await run.evaluateAll((paths) =>
+    Math.max(...paths.map((path) => path.getTotalLength())),
+  );
+  expect(longest, 'the run reaches across the figure').toBeGreaterThan(600);
 });
 
 test('a wire links to the device at its other end, in another group', async ({ page }) => {
@@ -225,22 +233,64 @@ test('at 1280 x 720 the tiles take the panel width and stay inside it', async ({
     expect(tileHeight, `${id} takes one tile row`).toBeGreaterThan(40);
   }
 
-  // One level puts its tiles in one row, so the strip is no taller than its
-  // tallest tile. A figure that measured its own text would stack them into a
-  // tall column of near empty boxes instead.
-  const list = await shown(page).locator('[data-homelab-nodes]').boundingBox();
-  const tallest = Math.max(...laid.map(([, , , height]) => parseInt(height, 10)));
-  expect(list.height, 'a level is one row, not a column').toBeLessThanOrEqual(tallest + 40);
+  // One level puts its tiles on one row at the top of the list. The list is as
+  // tall as the whole drawing, because the connection boxes and the corridors
+  // live in that space. A figure that measured its own text would stack the
+  // tiles into a tall column of near empty boxes instead.
+  const strip = await shown(page)
+    .locator('[data-homelab-nodes]')
+    .evaluate((list) => ({
+      height: Math.round(list.getBoundingClientRect().height),
+      figureHeight: list.style.getPropertyValue('--figure-height'),
+    }));
+  expect(strip.figureHeight, 'the list takes the height the module returned').toBe('558px');
+  expect(strip.height, 'the list is as tall as the drawing').toBe(558);
+  const tops = await shown(page)
+    .locator('[data-node-id]')
+    .evaluateAll((items) => [...new Set(items.map((item) => item.style.getPropertyValue('--tile-y')))]);
+  expect(tops, 'every tile sits on the same row').toEqual(['12px']);
   for (const [id, , width, height] of laid) {
-    expect(parseInt(height, 10), `${id} fits the strip`).toBeLessThanOrEqual(Math.round(list.height));
+    expect(parseInt(height, 10), `${id} fits the drawing`).toBeLessThanOrEqual(strip.height);
     expect(parseInt(width, 10), `${id} fits the figure`).toBeLessThanOrEqual(Math.round(host.width));
   }
 
-  // Only a cable with both ends on this level is drawn across the figure. Four
-  // are: the DAC to its hub, that hub to the CD drive, the flash disk to the CD
-  // drive, and the Babyface Pro FS to the DAC. Every other cable here has an end
-  // in another group, and the cable rows below the figure carry each one.
-  await expect(page.locator('[data-homelab-wires] path')).toHaveCount(4);
+  // No drawn line shares a pixel with a box border. A label may overhang its
+  // box (ruling R18), so this reads the paths and the boxes, never the text.
+  // The shortest run is the five pixel stub from a box to its corridor, so
+  // every line keeps at least half a pixel of air.
+  const gaps = await page.evaluate(() => {
+    const paths = [...document.querySelectorAll('[data-homelab-wires] path')];
+    const boxes = [...document.querySelectorAll('[data-homelab-level]:not([hidden]) li[data-wire-id]')].map(
+      (row) => {
+        const box = row.getBoundingClientRect();
+        return {
+          id: row.dataset.wireId,
+          left: box.left,
+          right: box.right,
+          top: box.top,
+          bottom: box.bottom,
+        };
+      },
+    );
+    const clashes = [];
+    let horizontal = 0;
+    for (const path of paths) {
+      const line = path.getBoundingClientRect();
+      if (Math.abs(line.top - line.bottom) >= 0.5) continue;
+      horizontal += 1;
+      for (const box of boxes) {
+        const apart = Math.max(box.left - line.right, line.left - box.right, 0);
+        const down = Math.max(box.top - line.top, line.top - box.bottom, 0);
+        if (Math.hypot(apart, down) < 0.5) {
+          clashes.push(`${path.getAttribute('d')} touches ${box.id}`);
+        }
+      }
+    }
+    return { horizontal, boxes: boxes.length, clashes };
+  });
+  expect(gaps.horizontal, 'the drawing has horizontal runs').toBeGreaterThan(10);
+  expect(gaps.boxes, 'the drawing has boxes to clear').toBeGreaterThan(5);
+  expect(gaps.clashes, 'no drawn line touches a box').toEqual([]);
 });
 
 test('at 390px the chunk still loads and the CSS keeps the list', async ({ page }) => {
@@ -282,50 +332,26 @@ test('a resize from narrow to wide positions the tiles with no new request', asy
   expect(requests.filter((url) => /\/_astro\//.test(url)).length).toBe(0);
 });
 
-// A FAILING assertion until Task 7 rewrites the drawing tests (ruling R2). A
-// device holds no parts any more (spec section 11a), so this test reads boxes
-// that the page no longer draws. It stays here so the removal window matches
-// the ruling, and Task 7 replaces it with the new drawing assertions.
-test('a part sits inside the box of the device that holds it, under its name', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/#homelab/group/system-components');
+// A device page draws its own tile, and the boxes of its connections sit below
+// that tile. A device holds no parts any more (spec section 11a), so the tile is
+// the only node on the level.
+test('a device page draws its own tile above its connection boxes', async ({ page }) => {
+  await page.goto('/#homelab/device/um890-pro');
 
-  const result = await page.evaluate(() => {
-    const level = document.querySelector('[data-homelab-level]:not([hidden])');
-    const box = (id) => level.querySelector(`[data-node-id="${id}"]`).getBoundingClientRect();
-    const parent = box('um890-pro');
-    // The parent names itself in a band across the top of its own box, so the
-    // band has a height and every part starts at or below it.
-    const band = level
-      .querySelector('[data-node-id="um890-pro"] > a')
-      .getBoundingClientRect();
-    const parts = ['um890-pro-ram', 'um890-pro-storage', 'oculink-adapter'].map(box);
-    return {
-      inside: parts.map(
-        (part) =>
-          part.width > 0 &&
-          part.left >= parent.left - 1 &&
-          part.top >= parent.top - 1 &&
-          part.right <= parent.right + 1 &&
-          part.bottom <= parent.bottom + 1,
-      ),
-      clear: parts.map((part) => part.top >= band.bottom - 1),
-      bandHeight: Math.round(band.height),
-    };
-  });
+  await expect(tile(page, 'um890-pro')).toBeVisible();
+  await expect(page.locator('[data-homelab-figure]')).toHaveAttribute('data-figure', 'positioned');
+  const host = await page.locator('[data-homelab-figure]').boundingBox();
+  const first = await boxBox(page, 'oculink-cable');
+  expect(first.y).toBeGreaterThan(host.y);
+});
 
-  expect(result.inside, 'a part stays inside the box of its device').toEqual([
-    true,
-    true,
-    true,
-  ]);
-  expect(
-    result.clear,
-    'every part starts below the band that names the device',
-  ).toEqual([true, true, true]);
-  expect(result.bandHeight, 'the band has a height of its own').toBeGreaterThan(24);
+// A connection page draws the run that reaches the other tile, with an arrow
+// that points the way the run travels.
+test('a connection page draws the run that reaches the other tile', async ({ page }) => {
+  await page.goto('/#homelab/wire/mouse-to-keyboard');
+
+  await expect(tile(page, 'keyboard')).toBeVisible();
+  await expect(page.locator('[data-homelab-wires] path.arrow-out')).toHaveCount(1);
 });
 
 test('a connection says whether it is a cable or a slot', async ({ page }) => {

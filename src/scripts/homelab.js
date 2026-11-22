@@ -152,8 +152,8 @@ export function initHomelabFigure(root = document) {
       return [];
     }
 
-    // The floor is read in natural flow, so the marker comes off first. A
-    // narrow window already shows the list this way.
+    // The marker comes off so the host width is measured in natural flow
+    // before the module answer is written into the page.
     host.removeAttribute('data-figure');
     const width = host.getBoundingClientRect().width;
     const records = readLevel(level, list, names);
