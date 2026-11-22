@@ -195,15 +195,16 @@ test('an entry ends in an arrow on its box, and an off-level exit in an arrow at
     assert.equal(arrow.tip.x, arrow.dir === 'left' ? LAYOUT.edge : 1208 - LAYOUT.edge);
   }
 
-  // arrowHalf is the half width of an arrowhead, the prototype's ARROW_HALF.
-  // The head spreads arrowHalf each side of the tip, so the wing spans 2*arrowHalf
-  // across the direction of the arrow, and no wing leaves the frame.
+  // arrowHalf is the half width of an arrowhead. The prototype states the value
+  // ARROW_HALF = 4.0 pixels, so the head spans eight pixels across the arrow.
+  // The span is written as the prototype's number, not as twice the constant.
+  // Thus a change to the constant fails here as well as on the guard above.
   assert.equal(LAYOUT.arrowHalf, 4);
   for (const arrow of out.arrows) {
     const [lo, hi] = arrow.dir === 'up'
       ? [arrow.tip.x - LAYOUT.arrowHalf, arrow.tip.x + LAYOUT.arrowHalf]
       : [arrow.tip.y - LAYOUT.arrowHalf, arrow.tip.y + LAYOUT.arrowHalf];
-    assert.equal(hi - lo, 2 * LAYOUT.arrowHalf, 'the head spans two halves');
+    assert.equal(hi - lo, 8, 'the head spans the prototype wing');
     assert.ok(lo >= 0 && hi <= 1208, `${arrow.wire} ${arrow.part} wing stays in the frame`);
   }
 });

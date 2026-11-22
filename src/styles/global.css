@@ -259,6 +259,8 @@ main > [data-panel='projects']:not([hidden]) {
 
 /* The figure draws its own wires, and a node built by a script carries none of
    the attributes a scoped rule needs, so the stroke is named here. */
+/* The two arrowheads carry their fill inline from src/scripts/homelab.js, so
+   this fill: none is the fallback for a path that arrives without one. */
 /* The entry runs from the box to the device. It is the port line, the tap and
    the entry arrowhead. */
 .homelab-wires .port,

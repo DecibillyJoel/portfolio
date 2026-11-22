@@ -43,7 +43,7 @@ function readLevel(level, list, names) {
     fromGroup: groupOrder(item.dataset.wireFromGroup),
     toGroup: groupOrder(item.dataset.wireToGroup),
   }));
-  return { kind: level.dataset.levelKind, nodes, wires };
+  return { nodes, wires };
 }
 
 // The module's answer, written on the elements that are already in the page.

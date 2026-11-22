@@ -590,7 +590,7 @@ test('the drawing carries its two line colours for both themes', () => {
 });
 
 test('the drawing is client-side, so no record is baked into the markup', () => {
-  const source = readFileSync(join('src', 'scripts', 'homelab.js'), 'utf8');
+  const source = readFileSync(join(SRC, 'scripts', 'homelab.js'), 'utf8');
 
   assert.doesNotMatch(source, /d3-hierarchy/);
   assert.match(source, /layoutLevel/);
@@ -673,7 +673,7 @@ test('the wide block places a box and the figure from the module answer', () => 
   // adapter must hand the module the width alone. A measured floor is wrong:
   // the narrow list wraps at another height. This check fails on the floor
   // defect, which no rule check can see.
-  const source = readFileSync(join('src', 'scripts', 'homelab.js'), 'utf8');
+  const source = readFileSync(join(SRC, 'scripts', 'homelab.js'), 'utf8');
   const call = source.match(/layoutLevel\(records[^)]*\)/);
   assert.ok(call, 'the adapter asks the module for the drawing');
   assert.doesNotMatch(call[0], /tileFloor/, 'the adapter leaves the floor to the module, so it is one tile row');
