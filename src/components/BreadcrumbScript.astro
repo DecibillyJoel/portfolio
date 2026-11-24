@@ -1,0 +1,10 @@
+---
+// Inline on purpose, exactly like Router.astro. The script imports only local
+// modules, so Astro keeps it in the page. A document with no router renders no
+// breadcrumb script either.
+---
+<script>
+  import { initBreadcrumb } from '../scripts/breadcrumb.js';
+
+  initBreadcrumb();
+</script>

@@ -1,4 +1,6 @@
 ---
+import Breadcrumb from '../components/Breadcrumb.astro';
+import BreadcrumbScript from '../components/BreadcrumbScript.astro';
 import Header from '../components/Header.astro';
 import Router from '../components/Router.astro';
 import ThemeScript from '../components/ThemeScript.astro';
@@ -14,6 +16,8 @@ const {
   slim = false,
   discovery = !slim,
   router = !slim,
+  // The slim 404 document names its own trail, because it never routes.
+  trail = slim ? '404' : 'about',
 } = Astro.props;
 
 // Every absolute URL in the head comes from `site` in astro.config.mjs.
@@ -59,10 +63,12 @@ const structuredData = buildStructuredData(Astro.site.origin);
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
+    <Breadcrumb trail={trail} />
     <Header tabs={!slim} status={!slim} />
     <main id="main" tabindex="-1" data-route-ignore>
       <slot />
     </main>
+    {router && <BreadcrumbScript />}
     {router && <Router />}
   </body>
 </html>

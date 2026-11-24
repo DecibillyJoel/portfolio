@@ -1,0 +1,35 @@
+---
+import { trails } from '../data/breadcrumbs.js';
+
+const { trail = 'about' } = Astro.props;
+
+// The row is server-rendered, so it paints before any script runs. The build
+// declares every site-view trail here. The homelab view declares its own
+// addresses in its own markup, so its key is left out.
+function stepsOf(address) {
+  const fields = (trails[address] || trails.about).split('|');
+  const steps = [];
+  for (let i = 0; i < fields.length - 1; i += 2) {
+    steps.push({ label: fields[i], href: fields[i + 1] });
+  }
+  return steps;
+}
+
+const steps = stepsOf(trail);
+const declared = Object.entries(trails).filter(([address]) => address !== 'homelab');
+---
+
+<nav class="breadcrumb" aria-label="Breadcrumb" data-breadcrumb>
+  <ol>
+    <li class="root">~ <span aria-hidden="true">\</span></li>
+    {
+      steps.map((step, index) => (
+        <li>
+          {step.href ? <a href={`#${step.href}`}>{step.label}</a> : <span aria-current="page">{step.label}</span>}
+          {index < steps.length - 1 && <> <span aria-hidden="true">\</span></>}
+        </li>
+      ))
+    }
+  </ol>
+  {declared.map(([address, value]) => <span hidden data-trail-for={address} data-trail={value}></span>)}
+</nav>

@@ -742,11 +742,14 @@ test('the page fills the viewport at every size and only the panel body scrolls'
     const m = await page.evaluate(() => {
       const de = document.documentElement;
       const header = document.querySelector('.site-header');
+      const row = document.querySelector('.breadcrumb');
       const tabs = document.querySelector('#panel-projects .sub-tabs');
       return {
         docHeight: [de.scrollHeight, de.clientHeight],
         docWidth: [de.scrollWidth, de.clientWidth],
         scrollY: window.scrollY,
+        rowTop: row.getBoundingClientRect().top,
+        rowBottom: row.getBoundingClientRect().bottom,
         headerTop: header.getBoundingClientRect().top,
         headerBottom: header.getBoundingClientRect().bottom,
         tabsTop: tabs.getBoundingClientRect().top,
@@ -759,7 +762,9 @@ test('the page fills the viewport at every size and only the panel body scrolls'
     expect(m.docHeight[0], `document height at ${where}`).toBe(m.docHeight[1]);
     expect(m.docWidth[0], `document width at ${where}`).toBeLessThanOrEqual(m.docWidth[1]);
     expect(m.scrollY, `document scroll at ${where}`).toBe(0);
-    expect(m.headerTop, `header top at ${where}`).toBe(0);
+    // The row owns the top of the shell. The header sits under it.
+    expect(m.rowTop, `row top at ${where}`).toBe(0);
+    expect(m.headerTop, `header top at ${where}`).toBe(m.rowBottom);
     expect(m.headerBottom, `header bottom at ${where}`).toBeLessThanOrEqual(size.height);
     expect(m.tabsTop, `sub-tab top at ${where}`).toBeLessThan(size.height);
     expect(m.panelOverflow, `panel scroll at ${where}`).toEqual([0]);
@@ -798,7 +803,7 @@ test('a project route folds the chooser, and the body starts under the header', 
       scrollable: body.scrollHeight > body.clientHeight,
       bodyScrollTop: body.scrollTop,
       panelScrolls: panel.scrollHeight > panel.clientHeight,
-      headerTop: header.getBoundingClientRect().top,
+      rowTop: document.querySelector('.breadcrumb').getBoundingClientRect().top,
       scrollY: window.scrollY,
     };
   });
@@ -806,8 +811,57 @@ test('a project route folds the chooser, and the body starts under the header', 
   expect(after.scrollable).toBe(true);
   expect(after.bodyScrollTop).toBeGreaterThan(0);
   expect(after.panelScrolls, 'the panel itself never scrolls').toBe(false);
-  expect(after.headerTop).toBe(0);
+  expect(after.rowTop).toBe(0);
   expect(after.scrollY).toBe(0);
+});
+
+test('the breadcrumb row names the view and stays in one line when narrow', async ({ page }) => {
+  await blockEmbed(page);
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto('/#game');
+
+  const crumbs = page.locator('.breadcrumb');
+  await expect(crumbs).toHaveCount(1);
+  const lines = await crumbs.locator('ol').evaluate((ol) => ol.getClientRects().length);
+  expect(lines).toBe(1);
+  await expect(crumbs.locator('ol li').last()).toContainText('Smiles Sadistic Adventure');
+
+  // The row owns the top of the shell. The header sits under it.
+  const order = await page.evaluate(() => ({
+    rowTop: document.querySelector('.breadcrumb').getBoundingClientRect().top,
+    headerTop: document.querySelector('.site-header').getBoundingClientRect().top,
+  }));
+  expect(order.rowTop).toBe(0);
+  expect(order.headerTop).toBeGreaterThan(0);
+});
+
+test('the row hides its topmost steps under one ellipsis and keeps the last two', async ({
+  page,
+}) => {
+  await blockEmbed(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/#about');
+
+  // A four-step trail that cannot fit. The real long trail arrives with the
+  // homelab levels, so this test plants one to prove the collapse path.
+  await page.evaluate(() => {
+    const nav = document.querySelector('[data-breadcrumb]');
+    const span = document.createElement('span');
+    span.hidden = true;
+    span.dataset.trailFor = 'test-long';
+    span.dataset.trail = 'LeftMostStep|a|SecondStep|b|ThirdStep|c|RightMostStep|';
+    nav.append(span);
+    document.dispatchEvent(new CustomEvent('viewchange', { detail: { name: 'test-long' } }));
+  });
+
+  const crumbs = page.locator('.breadcrumb');
+  const more = crumbs.locator('ol .crumb-more');
+  await expect(more).toHaveCount(1);
+  await expect(more).toHaveAttribute('aria-hidden', 'true');
+  await expect(crumbs.locator('ol li').last()).toContainText('RightMostStep');
+  await expect(crumbs.locator('ol')).toContainText('ThirdStep');
+  const lines = await crumbs.locator('ol').evaluate((ol) => ol.getClientRects().length);
+  expect(lines).toBe(1);
 });
 
 test('the sub-tab bar holds still above the scrolling body', async ({ page }) => {

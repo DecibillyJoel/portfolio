@@ -340,6 +340,29 @@ test('the landing page carries one external file, the homelab loader', () => {
   assert.ok(!html.includes(chunk), `${chunk} must not appear in the HTML`);
 });
 
+test('the breadcrumb row sits above the header and names the landing view', () => {
+  const html = readIndex();
+  const rows = html.match(/<nav[^>]*data-breadcrumb[^>]*>/g) || [];
+  assert.equal(rows.length, 1, 'the document holds one breadcrumb row');
+
+  assert.match(html, /<nav[^>]*aria-label="Breadcrumb"[^>]*>[\s\S]*?<header[^>]*class="site-header"/);
+  assert.match(html, /<nav[^>]*aria-label="Breadcrumb"[^>]*>[\s\S]*?aria-current="page"[^>]*>About Me</);
+  assert.match(html, /<nav[^>]*aria-label="Breadcrumb"[^>]*>[\s\S]*?data-trail-for="portfolio"/);
+
+  // The slim 404 renders the row from the 404 trail and ships no script.
+  const notFound = readFileSync(join(DIST, '404.html'), 'utf8');
+  assert.match(notFound, /aria-current="page"[^>]*>Dead Air</);
+  assert.doesNotMatch(notFound, /<script type="module"/);
+});
+
+test('the row script stays inline beside the router', () => {
+  const html = readIndex();
+  const refs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+
+  assert.equal(refs.length, 1, 'still exactly one external script');
+  assert.equal(readdirSync(join(DIST, '_astro')).length, 2, 'still two chunk files');
+});
+
 test('both header marks use the small WebP mark and keep the PNG favicon', () => {
   for (const doc of ['index.html', '404.html']) {
     const html = readFileSync(join(DIST, doc), 'utf8');

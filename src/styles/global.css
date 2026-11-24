@@ -190,6 +190,40 @@ main > [data-panel='projects']:not([hidden]) {
   top: 0.75rem;
 }
 
+/* One thin row above the header. It names the path to the current view and
+   stays a single line. The row clips on its own, so a narrow screen never
+   gains a sideways scroll. */
+.breadcrumb {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 0.4375rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.breadcrumb ol {
+  display: flex;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.breadcrumb a {
+  color: var(--green);
+  text-decoration: none;
+}
+
+.breadcrumb [aria-current='page'] {
+  color: var(--text);
+}
+
+.breadcrumb [aria-hidden='true'] {
+  color: var(--muted);
+}
+
 /* One heading style for every view. The heading sits close to the line under
    it, and closer still to a tagline, where the two lines read as one block. */
 .heading {
