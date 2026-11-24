@@ -1307,7 +1307,7 @@ test('the structured data cannot break out of its script element', () => {
 test('gitignore keeps environment files and keys out of the repo', () => {
   const ignore = readFileSync(fileURLToPath(new URL('../.gitignore', import.meta.url)), 'utf8');
   const lines = ignore.split('\n');
-  for (const pattern of ['.dev.vars*', '.env', '.env.*', '*.pem', '*.key', 'docs/superpowers/']) {
+  for (const pattern of ['.dev.vars*', '.env', '.env.*', '*.pem', '*.key', '.superpowers/']) {
     assert.ok(lines.includes(pattern), `gitignore is missing ${pattern}`);
   }
 });
