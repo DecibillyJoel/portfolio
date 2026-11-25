@@ -3,7 +3,7 @@ export const links = [
   { id: 'github',     label: 'GITHUB',     value: '@DecibillyJoel',               href: 'https://github.com/DecibillyJoel' },
   { id: 'soundcloud', label: 'SOUNDCLOUD', value: '@JoeOfSomeTrades',             href: 'https://soundcloud.com/JoeOfSomeTrades' },
   { id: 'youtube',    label: 'YOUTUBE',    value: '@JoeOfSomeTrades',             href: 'https://www.youtube.com/@JoeOfSomeTrades' },
-  { id: 'bluesky',    label: 'BLUESKY',    value: '@joeofsometrades.bsky.social', href: 'https://bsky.app/profile/joeofsometrades.bsky.social' },
+  { id: 'bluesky',    label: 'BLUESKY',    value: '@joeofsometrades.com',        href: 'https://bsky.app/profile/joeofsometrades.com' },
   { id: 'x',          label: 'X',          value: '@DecibillyJoel',               href: 'https://x.com/DecibillyJoel' },
   { id: 'lastfm',     label: 'LAST.FM',    value: '@DecibillyJoel',               href: 'https://www.last.fm/user/DecibillyJoel' },
   // The Discord profile URL needs the numeric user id.

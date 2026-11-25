@@ -26,7 +26,7 @@ URL, so the page never reloads on navigation.
 - GitHub: https://github.com/DecibillyJoel
 - SoundCloud: https://soundcloud.com/JoeOfSomeTrades
 - YouTube: https://www.youtube.com/@JoeOfSomeTrades
-- Bluesky: https://bsky.app/profile/joeofsometrades.bsky.social
+- Bluesky: https://bsky.app/profile/joeofsometrades.com
 - X: https://x.com/DecibillyJoel
 - Last.fm: https://www.last.fm/user/DecibillyJoel
 - Discord: https://discord.com/users/152963830350217217
