@@ -1,5 +1,6 @@
 ---
 name: Human interface devices
+segment: HumanInterfaceDevices
 summary: The things I look at, listen to and touch.
 order: 10
 ---

@@ -3,6 +3,9 @@ import { glob } from 'astro/loaders';
 
 const group = z.object({
   name: z.string(),
+  // The address segment is the record's own literal. A name change cannot
+  // silently move a published address.
+  segment: z.string(),
   summary: z.string(),
   order: z.number(),
 });

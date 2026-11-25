@@ -9,6 +9,8 @@ import { certifications } from '../src/data/certifications.js';
 import { projects } from '../src/data/projects.js';
 import { routes, tabs, landing } from '../src/data/routes.js';
 import { mobileMax, statusRowMax, tabsWrapMax, toggleHideMax, wideMin } from '../src/data/layout.js';
+import { segmentOf } from '../src/data/breadcrumbs.js';
+import { parse as parseYaml } from 'yaml';
 
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 // The deploy configuration, read by the tests that guard the hosting setup.
@@ -491,6 +493,43 @@ function homelabIds(collection) {
     .filter((name) => name.endsWith('.md'))
     .map((name) => name.slice(0, -3));
 }
+
+// A homelab record is markdown with YAML frontmatter. The frontmatter carries
+// the fields the schema reads.
+function frontmatter(file) {
+  const text = readFileSync(file, 'utf8');
+  return parseYaml(text.slice(4, text.indexOf('\n---', 4)));
+}
+
+// The group record owns its address segment. The schema cannot catch a wrong
+// literal, and a wrong literal breaks no build, so this guard reads the
+// records themselves.
+function groupRecords() {
+  return homelabIds('homelab-groups').map((id) => ({
+    id,
+    data: frontmatter(join(HOMELAB_CONTENT, 'homelab-groups', `${id}.md`)),
+  }));
+}
+
+test('every group record carries the segment of its name', () => {
+  const records = groupRecords();
+  assert.equal(records.length, 3, 'three group records');
+
+  // One segment per record, and the segment is the record's own literal.
+  const segments = new Map();
+  for (const { id, data } of records) {
+    assert.equal(typeof data.segment, 'string', `${id} needs a segment`);
+    assert.match(data.segment, /^[A-Za-z0-9][A-Za-z0-9-]*$/, `${id} segment ${data.segment}`);
+    assert.equal(data.segment, segmentOf(data.name), `${id} segment drifts from its name`);
+    segments.set(data.segment, id);
+  }
+
+  // One address reads one way, so the three segments are distinct.
+  assert.equal(segments.size, 3, 'the three segments are distinct');
+  assert.equal(segments.get('HumanInterfaceDevices'), 'human-interface-devices');
+  assert.equal(segments.get('SystemInterfaceDevices'), 'system-interface-devices');
+  assert.equal(segments.get('SystemComponents'), 'system-components');
+});
 
 // The built page holds one section per level. A section runs to the next
 // section start, so a count can name one level shape.

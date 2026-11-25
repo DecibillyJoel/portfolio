@@ -1,5 +1,6 @@
 ---
 name: System components
+segment: SystemComponents
 summary: The machine itself, and the parts that extend it.
 order: 30
 ---

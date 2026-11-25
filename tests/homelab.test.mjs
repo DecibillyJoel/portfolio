@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildHomelabTree, HomelabDataError } from '../src/data/homelab.js';
 
-const g = (id, order = 10) => ({ id, data: { name: id, summary: 's', order }, body: '' });
+const g = (id, order = 10) => ({ id, data: { name: id, segment: id, summary: 's', order }, body: '' });
 const d = (id, extra = {}) => ({
   id,
   data: { name: id, group: 'g1', kind: 'k', role: 'r', specs: [], weight: 1, order: 10, ...extra },

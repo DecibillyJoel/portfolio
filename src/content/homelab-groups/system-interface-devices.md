@@ -1,5 +1,6 @@
 ---
 name: System interface devices
+segment: SystemInterfaceDevices
 summary: The boxes between the machine and the outside world.
 order: 20
 ---
