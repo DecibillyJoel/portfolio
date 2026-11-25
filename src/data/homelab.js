@@ -2,6 +2,11 @@
 // import and no DOM access, so node --test can run it. Astro logs a bad
 // reference and still exits 0, so this module validates the records itself.
 
+// A device and a connection derive their address segment from their name. A
+// group carries its own segment in its record. This module is build-time, so
+// the import belongs here and nowhere a client script could reach.
+import { segmentOf } from './breadcrumbs.js';
+
 export class HomelabDataError extends Error {
   constructor(message) {
     super(message);
@@ -22,6 +27,20 @@ const WIRE_KINDS = new Set([WIRE_KIND, 'slot']);
 const refId = (value) => (value && typeof value === 'object' ? value.id : value);
 
 const byOrder = (a, b) => (a.order !== b.order ? a.order - b.order : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+// The address of the homelab root, and the label of that step. The root level
+// and the homelab project row both read this one address.
+const HOMELAB = 'homelab';
+
+// A device and a connection use the fields the root step needs, so one shape
+// serves every level.
+const ROOT_TRAIL = 'Projects|projects|Homelab|';
+
+const groupTrail = (group) => ROOT_TRAIL + `${HOMELAB}|${group.name}|`;
+
+// A child of a group names its group step, then itself as the current step. An
+// empty href marks the current step.
+const childTrail = (group, segment, name) => groupTrail(group) + `${HOMELAB}/${segment}|${name}|`;
 
 function index(entries, label) {
   const map = {};
@@ -121,11 +140,54 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
 
   for (const node of Object.values(devicesById)) groupsById[node.group].nodes.push(node);
 
+  const wiresById = {};
+  for (const entry of Object.values(wireEntries)) wiresById[entry.id] = wireNode(entry, devicesById);
+
+  // The group owns its segment, so read the record's own literal. A device and
+  // a connection derive their segment from their name. Both address segments
+  // and both collision checks read these values.
+  const segmentOfGroup = (id) => groupEntries[id].data.segment;
+  const wireSegments = new Map();
+  for (const wire of Object.values(wiresById)) wireSegments.set(wire.id, segmentOf(wire.name));
+
   const orderedGroups = Object.values(groupsById).sort(byOrder);
   for (const group of orderedGroups) sortNodes(group.nodes);
 
-  const wiresById = {};
-  for (const entry of Object.values(wireEntries)) wiresById[entry.id] = wireNode(entry, devicesById);
+  // A short address such as `#homelab/SystemComponents/Thing` must read one
+  // way. So no two records inside one group may share a segment. The scope is
+  // one group at a time. A connection is one record, so it is checked inside
+  // each of its two groups, and it is checked against the devices too.
+  const segmentsByGroup = {};
+  const claim = (group, segment, label) => {
+    const seats = (segmentsByGroup[group] ??= new Map());
+    const holder = seats.get(segment);
+    if (holder) {
+      throw new HomelabDataError(
+        `group "${group}" holds two records with the segment "${segment}": ${holder} and ${label}`,
+      );
+    }
+    seats.set(segment, label);
+  };
+  for (const node of Object.values(devicesById)) claim(node.group, segmentOf(node.name), `device "${node.id}"`);
+  for (const wire of Object.values(wiresById)) {
+    const label = `wire "${wire.id}"`;
+    claim(wire.fromNode.group, wireSegments.get(wire.id), label);
+    if (wire.toNode.group !== wire.fromNode.group) claim(wire.toNode.group, wireSegments.get(wire.id), label);
+  }
+
+  // A connection joins two groups, so it answers to one address per endpoint
+  // group, in `from` then `to` order. Two ends in one group give one address.
+  const wireAddresses = (wire) => {
+    const ids = [wire.fromNode.group, wire.toNode.group].filter((id, i, all) => all.indexOf(id) === i);
+    return ids.map((id) => {
+      const groupSegment = segmentOfGroup(id);
+      return {
+        group: groupsById[id],
+        groupSegment,
+        hash: `${HOMELAB}/${groupSegment}/${wireSegments.get(wire.id)}`,
+      };
+    });
+  };
 
   const wiresByDevice = {};
   for (const wire of Object.values(wiresById)) {
@@ -135,17 +197,43 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
   for (const list of Object.values(wiresByDevice)) list.sort(byOrder);
 
   const levels = [
-    { kind: 'root', id: null, heading: ROOT_HEADING, node: null, nodes: orderedGroups, wires: [] },
+    {
+      kind: 'root',
+      id: null,
+      heading: ROOT_HEADING,
+      node: null,
+      nodes: orderedGroups,
+      wires: [],
+      hashes: [HOMELAB],
+      trailFor: { [HOMELAB]: ROOT_TRAIL },
+      segment: HOMELAB,
+    },
   ];
 
   for (const group of orderedGroups) {
     const wires = Object.values(wiresById)
       .filter((wire) => wire.fromNode.group === group.id || wire.toNode.group === group.id)
       .sort(byOrder);
-    levels.push({ kind: 'group', id: group.id, heading: group.name, node: group, nodes: group.nodes, wires });
+    const segment = segmentOfGroup(group.id);
+    const hash = `${HOMELAB}/${segment}`;
+    levels.push({
+      kind: 'group',
+      id: group.id,
+      heading: group.name,
+      node: group,
+      nodes: group.nodes,
+      wires,
+      hashes: [hash],
+      trailFor: { [hash]: groupTrail(group) },
+      segment,
+    });
   }
 
   const walkDevice = (node) => {
+    const group = groupsById[node.group];
+    const groupSegment = segmentOfGroup(group.id);
+    const segment = segmentOf(node.name);
+    const hash = `${HOMELAB}/${groupSegment}/${segment}`;
     levels.push({
       kind: 'device',
       id: node.id,
@@ -153,11 +241,15 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
       node,
       nodes: [node],
       wires: wiresByDevice[node.id] ?? [],
+      hashes: [hash],
+      trailFor: { [hash]: childTrail(group, groupSegment, node.name) },
+      segment,
     });
   };
   for (const group of orderedGroups) for (const node of group.nodes) walkDevice(node);
 
   for (const wire of Object.values(wiresById).sort(byOrder)) {
+    const addresses = wireAddresses(wire);
     levels.push({
       kind: 'wire',
       id: wire.id,
@@ -165,6 +257,11 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
       node: wire,
       nodes: [wire.fromNode, wire.toNode].filter((node, i, all) => all.indexOf(node) === i),
       wires: [wire],
+      hashes: addresses.map((one) => one.hash),
+      trailFor: Object.fromEntries(
+        addresses.map((one) => [one.hash, childTrail(one.group, one.groupSegment, wire.name)]),
+      ),
+      segment: wireSegments.get(wire.id),
     });
   }
 
