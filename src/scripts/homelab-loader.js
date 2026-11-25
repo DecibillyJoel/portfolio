@@ -32,11 +32,14 @@ export function initHomelabView(root = document) {
   const status = host.querySelector('[data-homelab-status]');
 
   // A level owns a list of addresses. A match reads the whole list one token at
-  // a time, because one address is never the front of another.
+  // a time, because one address is never the front of another. A level with no
+  // list is skipped, so the empty string never reads as an address.
   const find = (address) =>
-    levels.find((level) => (level.dataset.levelHashes ?? '').split(' ').includes(address));
+    address
+      ? levels.find((level) => level.dataset.levelHashes?.split(' ').includes(address))
+      : undefined;
 
-  let current = { level: null, message: null };
+  let current = { level: null };
   let pending = null;
   let drawing = null;
   let figureFailed = false;
@@ -47,7 +50,7 @@ export function initHomelabView(root = document) {
       status.textContent = 'The figure did not load. The list still works.';
       return;
     }
-    status.textContent = current.message ?? report(current.level);
+    status.textContent = report(current.level);
   }
 
   function loadFigure() {
@@ -67,7 +70,7 @@ export function initHomelabView(root = document) {
       });
   }
 
-  function show(level, message) {
+  function show(level) {
     // A level that hides the element that holds the focus takes that focus away.
     // The heading of the level that replaces it is the next meaningful stop. The
     // new level is shown first, because a hidden element takes no focus.
@@ -77,7 +80,7 @@ export function initHomelabView(root = document) {
     );
     for (const other of levels) other.hidden = other !== level;
     if (reclaimed) level.querySelector('[data-level-heading]')?.focus();
-    current = { level, message: message ?? null };
+    current = { level };
     announce();
     loadFigure();
     // The figure draws the level that is on screen, so a level change is a

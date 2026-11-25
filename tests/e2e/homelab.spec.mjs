@@ -118,7 +118,7 @@ test('an address that names no level shows the 404 view', async ({ page }) => {
   await expect(status(page)).toBeHidden();
 });
 
-test('a homelab hash with an unknown kind reaches the 404 panel', async ({ page }) => {
+test('a homelab hash with an unknown group reaches the 404 panel', async ({ page }) => {
   await page.goto('/#homelab/bogus/x');
 
   await expect(page.locator('#panel-not-found')).toBeVisible();

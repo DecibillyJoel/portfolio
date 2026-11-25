@@ -886,6 +886,21 @@ test('the router reads the not-found panel and leaves in-page targets alone', ()
   assert.match(html, /<title>@JoeOfSomeTrades<\/title>/, 'the base title comes from the page');
 });
 
+test('the router reads the address set from the page and sends every unknown address to 404', () => {
+  const router = readFileSync(new URL('../src/scripts/router.js', import.meta.url), 'utf8');
+  // Every valid homelab address is declared in the markup, so the router takes
+  // the address set from the page. It holds no second list that can drift.
+  assert.match(router, /\[data-level-hashes\]/, 'the address set comes from the page');
+  assert.match(router, /homelabAddresses\.has\(name\)/, 'membership opens the homelab view');
+  assert.doesNotMatch(router, /HOMELAB_HASH/, 'the old kind pattern is gone');
+  // Every unknown address is announced as the fixed 404 view, never the raw hash.
+  assert.match(router, /viewChanged\('404'\)/, 'the 404 view takes the fixed name');
+
+  const scripts = readScripts();
+  assert.match(scripts, /data-level-hashes/, 'the built router reads the addresses from the page');
+  assert.match(scripts, /viewchange[^]*?404/, 'the built router announces the fixed 404 name');
+});
+
 function metaMap(html) {
   const map = {};
   for (const tag of html.match(/<meta [^>]*>/g) || []) {

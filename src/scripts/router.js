@@ -5,11 +5,6 @@ import { initScrollFocus } from './scroll.js';
 
 const NOT_FOUND_PANEL = 'not-found';
 
-// A homelab hash names one level of the homelab figure. The kind is part of the
-// address, so a device can never be read as a group. Any other tail is not a
-// homelab address, so it falls through to the 404 view like any unknown hash.
-const HOMELAB_HASH = /^homelab(?:\/(group|device|wire)\/[a-z0-9-]+)?$/;
-
 export function initRouter(root = document) {
   const tabs = initTabs(root);
   const projects = initProjects(root);
@@ -32,6 +27,17 @@ export function initRouter(root = document) {
   // this list from drifting away from the markup.
   const ignoredHashes = new Set(
     [...root.querySelectorAll('[data-route-ignore]')].map((element) => element.id),
+  );
+
+  // Every homelab address is declared on the level that owns it, as a list of
+  // tokens in data-level-hashes. The router reads that set at start, so it
+  // holds no second list that can drift. An address in the set opens the
+  // homelab view whichever level it names, and the homelab script settles the
+  // level from the same hash. Any other address is unknown, so it is a 404.
+  const homelabAddresses = new Set(
+    [...root.querySelectorAll('[data-level-hashes]')].flatMap((element) =>
+      element.dataset.levelHashes.split(' '),
+    ),
   );
 
   const tabRoutes = new Map();
@@ -108,9 +114,8 @@ export function initRouter(root = document) {
   function route() {
     const name = window.location.hash.replace(/^#/, '');
     if (ignoredHashes.has(name)) return;
-    // A homelab hash opens the homelab project whichever level it names, and
-    // the homelab script settles the level from the same hash.
-    const target = HOMELAB_HASH.test(name) ? 'homelab' : name;
+    // A homelab address opens the homelab project whichever level it names.
+    const target = homelabAddresses.has(name) ? 'homelab' : name;
     if (tabRoutes.has(target) || projectRoutes.has(target)) {
       apply(target);
       viewChanged(name);
@@ -118,7 +123,9 @@ export function initRouter(root = document) {
     }
     if (name) {
       showNotFound();
-      viewChanged(name);
+      // The 404 view is one view, so it takes one fixed name rather than the
+      // unknown address. The row then reads one trail for every dead address.
+      viewChanged('404');
       return;
     }
     window.history.replaceState(null, '', `#${defaultHash}`);
