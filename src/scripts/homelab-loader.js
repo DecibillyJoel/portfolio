@@ -2,19 +2,7 @@
 // This script owns that switch and the status line. It holds the one dynamic
 // import, which is why it leaves the document and the rest does not.
 
-const KINDS = new Set(['group', 'device', 'wire']);
-
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-// A homelab address names a level. Anything else is not a homelab address, and
-// the router has already decided what to do with it.
-function parseHash(hash) {
-  const name = hash.replace(/^#/, '');
-  if (name === 'homelab') return { kind: 'root', id: null };
-  const [head, kind, id] = name.split('/');
-  if (head !== 'homelab' || !KINDS.has(kind) || !id) return null;
-  return { kind, id };
-}
 
 // The status line reads the level itself, so it can never disagree with what is
 // on screen, and the count is announced the moment the level changes.
@@ -42,14 +30,11 @@ export function initHomelabView(root = document) {
 
   const levels = [...host.querySelectorAll('[data-homelab-level]')];
   const status = host.querySelector('[data-homelab-status]');
-  const rootLevel = levels.find((level) => level.dataset.levelKind === 'root');
 
-  const find = (wanted) =>
-    wanted.kind === 'root'
-      ? rootLevel
-      : levels.find(
-          (level) => level.dataset.levelKind === wanted.kind && level.dataset.levelId === wanted.id,
-        );
+  // A level owns a list of addresses. A match reads the whole list one token at
+  // a time, because one address is never the front of another.
+  const find = (address) =>
+    levels.find((level) => (level.dataset.levelHashes ?? '').split(' ').includes(address));
 
   let current = { level: null, message: null };
   let pending = null;
@@ -100,15 +85,13 @@ export function initHomelabView(root = document) {
     drawing?.draw?.();
   }
 
-  function apply(hash) {
-    const wanted = parseHash(hash);
-    if (!wanted) return;
-    const level = find(wanted);
-    if (level) {
-      show(level);
-      return;
-    }
-    show(rootLevel, `No ${wanted.kind} called "${wanted.id}". Showing all groups.`);
+  function apply(name) {
+    const address = name.replace(/^#/, '');
+    const level = find(address);
+    if (level) show(level);
+    // No level owns this address. Hand the address back, so the router shows
+    // the 404 view. The figure keeps its last level, because it holds the
+    // document's own focus when the panel goes away.
   }
 
   // The router announces every settled route. The address is read once as well,

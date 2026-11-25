@@ -13,9 +13,11 @@ const tree = buildHomelabTree({
 });
 
 const levelHeading = (level) => level.heading.toUpperCase();
-const groupHref = (id) => `#homelab/group/${id}`;
-const deviceHref = (id) => `#homelab/device/${id}`;
-const wireHref = (id) => `#homelab/wire/${id}`;
+// Every record declares its own address on its own level. One lookup serves a
+// tile, a connection row and the two ends of a connection.
+const hashFor = {};
+for (const level of tree.levels) if (level.id) hashFor[level.id] = level.hashes[0];
+const hrefFor = (id) => (hashFor[id] ? `#${hashFor[id]}` : '');
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 // A group's order on the root level is the `order` of its record. The drawing
 // reads it back from every tile and every connection row, so the markup carries
@@ -26,7 +28,6 @@ const groupOf = (id) => groupOrder[id] ?? '';
 // A device level draws the device itself as its first tile, ahead of its
 // connection boxes. Every other level draws the nodes it holds.
 const tilesFor = (level) => (level.kind === 'device' ? [level.node] : level.nodes);
-const linkFor = (level, id) => (level.kind === 'root' ? groupHref(id) : deviceHref(id));
 const kindFor = (level, node) =>
   (level.kind === 'root' ? count(node.nodes.length, 'device', 'devices') : node.kind).toUpperCase();
 // Not every connection carries a cable. A card in a dock slot says so.
@@ -58,8 +59,12 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
           data-level-kind={level.kind}
           data-level-id={level.id ?? undefined}
           data-level-name={level.heading}
+          data-level-hashes={level.hashes.join(' ')}
           hidden={level.kind !== 'root'}
         >
+          {level.hashes.map((address) => (
+            <span hidden data-trail-for={address} data-trail={level.trailFor[address]}></span>
+          ))}
           <h3 class="homelab-heading" data-level-heading tabindex="-1">{levelHeading(level)}</h3>
           {level.kind === 'group' && <p class="homelab-summary">{level.node.summary}</p>}
           {tilesFor(level).length > 0 && (
@@ -67,7 +72,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
               {tilesFor(level).map((node) => (
                 <HomelabTile
                   node={node}
-                  href={linkFor(level, node.id)}
+                  href={hrefFor(node.id)}
                   label={kindFor(level, node)}
                   group={groupOf(node.group)}
                 />
@@ -87,7 +92,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
                   data-wire-from-group={groupOf(wire.fromNode.group)}
                   data-wire-to-group={groupOf(wire.toNode.group)}
                 >
-                  <a class="tile" href={wireHref(wire.id)}>
+                  <a class="tile" href={hrefFor(wire.id)}>
                     <span class="tile-name">{wire.name}</span>
                     <span class="tile-kind">{wireTail(wire, tilesFor(level))}</span>
                   </a>
@@ -132,11 +137,11 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
                     <dt>ENDS AT</dt>
                     <dd class="homelab-links">
                       <span class="homelab-end">
-                        <a href={deviceHref(level.node.from.device)}>{level.node.fromNode.name}</a>
+                        <a href={hrefFor(level.node.from.device)}>{level.node.fromNode.name}</a>
                         <span class="homelab-port">{level.node.from.port}</span>
                       </span>
                       <span class="homelab-end">
-                        <a href={deviceHref(level.node.to.device)}>{level.node.toNode.name}</a>
+                        <a href={hrefFor(level.node.to.device)}>{level.node.toNode.name}</a>
                         <span class="homelab-port">{level.node.to.port}</span>
                       </span>
                     </dd>

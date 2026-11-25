@@ -48,13 +48,13 @@ test('a group level draws each device as one tile, with no part inside', async (
   await expect(tileBox(page, 'graphics-card')).toBeVisible();
   await expect(shown(page).locator('[data-node-id="um890-pro-ram"]')).toHaveCount(0);
   await expect(status(page)).toHaveText('System components, 4 devices.');
-  await page.goto('/#homelab/group/system-interface-devices');
+  await page.goto('/#homelab/SystemInterfaceDevices');
   await expect(shown(page).locator('[data-node-id="memory-card"]')).toHaveCount(0);
   await expect(status(page)).toHaveText('System interface devices, 6 devices.');
 });
 
 test('a device level reports its wires', async ({ page }) => {
-  await page.goto('/#homelab/device/um890-pro');
+  await page.goto('/#homelab/SystemComponents/UM890Pro');
 
   await expect(levelById(page, 'um890-pro')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
@@ -62,17 +62,17 @@ test('a device level reports its wires', async ({ page }) => {
 });
 
 test('a device with nothing attached says its name alone', async ({ page }) => {
-  await page.goto('/#homelab/device/second-mini-monitor');
+  await page.goto('/#homelab/HumanInterfaceDevices/SecondMiniMonitor');
 
   await expect(status(page)).toHaveText('Second mini monitor.');
 });
 
 test('a wire opened directly links both of its endpoints', async ({ page }) => {
-  await page.goto('/#homelab/wire/oculink-cable');
+  await page.goto('/#homelab/SystemInterfaceDevices/OculinkCable');
 
   const detail = shown(page).locator('[data-homelab-detail]');
-  await expect(detail.locator('a[href="#homelab/device/um890-pro"]')).toBeVisible();
-  await expect(detail.locator('a[href="#homelab/device/deg1-dock"]')).toBeVisible();
+  await expect(detail.locator('a[href="#homelab/SystemComponents/UM890Pro"]')).toBeVisible();
+  await expect(detail.locator('a[href="#homelab/SystemInterfaceDevices/DEG1"]')).toBeVisible();
   await expect(status(page)).toHaveText('Oculink cable, 2 endpoints.');
 
   // Both ends are on screen, so the drawing holds the run that reaches the
@@ -87,7 +87,7 @@ test('a wire opened directly links both of its endpoints', async ({ page }) => {
 });
 
 test('a wire links to the device at its other end, in another group', async ({ page }) => {
-  await page.goto('/#homelab/wire/oculink-cable');
+  await page.goto('/#homelab/SystemInterfaceDevices/OculinkCable');
 
   await tile(page, 'deg1-dock').click();
 
@@ -111,11 +111,11 @@ test('the back and forward buttons return the previous and the later selection',
   await expect(levelById(page, 'monitor')).toBeVisible();
 });
 
-test('a homelab hash with an unknown id shows the root level and says so', async ({ page }) => {
-  await page.goto('/#homelab/device/no-such-device');
+test('an address that names no level shows the 404 view', async ({ page }) => {
+  await page.goto('/#homelab/device/keyboard');
 
-  await expect(rootLevel(page)).toBeVisible();
-  await expect(status(page)).toHaveText('No device called "no-such-device". Showing all groups.');
+  await expect(page.locator('#panel-not-found')).toBeVisible();
+  await expect(status(page)).toBeHidden();
 });
 
 test('a homelab hash with an unknown kind reaches the 404 panel', async ({ page }) => {
@@ -137,7 +137,7 @@ test('the view fits the panel at 1280 x 720', async ({ page }) => {
 
 test('at 390px the view is a list and nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 720 });
-  await page.goto('/#homelab/group/human-interface-devices');
+  await page.goto('/#homelab/HumanInterfaceDevices');
 
   await expect(shown(page).locator('[data-homelab-nodes]')).toHaveCSS('position', 'static');
   await expect(tileBox(page, 'monitor')).toHaveCSS('position', 'static');
@@ -150,7 +150,7 @@ test('at 390px the view is a list and nothing scrolls sideways', async ({ page }
 });
 
 test('keyboard only: Tab reaches a tile, Enter opens it, focus lands on the detail heading', async ({ page }) => {
-  await page.goto('/#homelab/group/human-interface-devices');
+  await page.goto('/#homelab/HumanInterfaceDevices');
 
   // The level heading takes the focus without joining the tab order, so one
   // Tab from it lands on the first tile, whatever sits above the panel.
@@ -167,7 +167,7 @@ test('keyboard only: Tab reaches a tile, Enter opens it, focus lands on the deta
 test('the status line announces the level politely', async ({ page }) => {
   await page.goto('/#homelab');
   await expect(page.locator('[data-homelab-status]')).toHaveAttribute('role', 'status');
-  await page.locator('a[href="#homelab/group/system-components"]').click();
+  await page.locator('a[href="#homelab/SystemComponents"]').click();
   await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 4 devices.');
 });
 
@@ -188,7 +188,7 @@ const boxes = (page) =>
 
 test('at 1280 x 720 the tiles take the panel width and stay inside it', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/#homelab/group/system-interface-devices');
+  await page.goto('/#homelab/SystemInterfaceDevices');
 
   await expect(page.locator('[data-homelab-figure]')).toHaveAttribute('data-figure', 'positioned');
   // The rule that places a tile lives behind a scoped selector, so a tile that
@@ -339,7 +339,7 @@ test('a resize from narrow to wide positions the tiles with no new request', asy
 // that tile. A device holds no parts any more (spec section 11a), so the tile is
 // the only node on the level.
 test('a device page draws its own tile above its connection boxes', async ({ page }) => {
-  await page.goto('/#homelab/device/um890-pro');
+  await page.goto('/#homelab/SystemComponents/UM890Pro');
 
   await expect(tile(page, 'um890-pro')).toBeVisible();
   await expect(page.locator('[data-homelab-figure]')).toHaveAttribute('data-figure', 'positioned');
@@ -354,14 +354,14 @@ test('a device page draws its own tile above its connection boxes', async ({ pag
 // A connection page draws the run that reaches the other tile, with an arrow
 // that points the way the run travels.
 test('a connection page draws the run that reaches the other tile', async ({ page }) => {
-  await page.goto('/#homelab/wire/mouse-to-keyboard');
+  await page.goto('/#homelab/HumanInterfaceDevices/WirelessLinkToTheReceiver');
 
   await expect(tile(page, 'keyboard')).toBeVisible();
   await expect(page.locator('[data-homelab-wires] path.arrow-out')).toHaveCount(1);
 });
 
 test('a connection says whether it is a cable or a slot', async ({ page }) => {
-  await page.goto('/#homelab/wire/deg1-slot');
+  await page.goto('/#homelab/SystemComponents/DEG1Slot');
 
   await expect(status(page)).toHaveText('DEG1 slot, 2 endpoints.');
   const facts = shown(page).locator('[data-homelab-detail] .homelab-facts');
@@ -370,7 +370,7 @@ test('a connection says whether it is a cable or a slot', async ({ page }) => {
 
   // The row that leads to it says the same word, so the two kinds are told
   // apart before the page is opened.
-  await page.goto('/#homelab/group/system-components');
+  await page.goto('/#homelab/SystemComponents');
   await expect(wireTile(page, 'deg1-slot')).toContainText('Slot');
   await expect(wireTile(page, 'oculink-cable')).toContainText('Cable');
 });

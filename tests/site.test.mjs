@@ -588,6 +588,17 @@ test('the homelab view mounts every group, device and wire as a link', () => {
   }
 });
 
+test('every homelab level declares its addresses and one trail owner each', () => {
+  const html = readIndex();
+  const sections = homelabLevelSections(html);
+  for (const { tag } of sections) assert.match(tag, /data-level-hashes="[^"]+"/);
+  // The inlined scripts name this attribute too, so the owner scan reads the markup only.
+  const markup = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  const owners = [...markup.matchAll(/data-trail-for="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/));
+  assert.equal(owners.length, new Set(owners).size, 'one owner per address');
+  assert.match(html, /data-level-hashes="homelab"/);
+});
+
 test('every tile and every connection carries the records the drawing reads', () => {
   const html = readIndex();
 
@@ -620,7 +631,7 @@ test('a device page draws the device itself as its one tile', () => {
   )?.[0];
   assert.ok(page, 'the device page is one level');
 
-  assert.match(page, /data-node-id="um890-pro"[^>]*>[\s\S]*?<a class="tile" href="#homelab\/device\/um890-pro"/);
+  assert.match(page, /data-node-id="um890-pro"[^>]*>[\s\S]*?<a class="tile" href="#homelab\/SystemComponents\/UM890Pro"/);
 });
 
 // A connection says what holds it together: a cable, or a slot. The word shows
