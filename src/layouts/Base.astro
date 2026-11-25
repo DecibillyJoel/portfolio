@@ -16,8 +16,8 @@ const {
   slim = false,
   discovery = !slim,
   router = !slim,
-  // The slim 404 document names its own trail, because it never routes.
-  trail = slim ? '404' : 'about',
+  // A page names its own trail. Every view falls back to the landing trail.
+  trail = 'about',
 } = Astro.props;
 
 // Every absolute URL in the head comes from `site` in astro.config.mjs.

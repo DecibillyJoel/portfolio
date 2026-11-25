@@ -355,6 +355,26 @@ test('the breadcrumb row sits above the header and names the landing view', () =
   assert.doesNotMatch(notFound, /<script type="module"/);
 });
 
+test('the trail last step is not a link and carries aria-current', () => {
+  const html = readIndex();
+  const ol = html.match(/<nav[^>]*data-breadcrumb[^>]*>[\s\S]*?<ol>([\s\S]*?)<\/ol>/)[1];
+  const items = ol.match(/<li>[\s\S]*?<\/li>/g) || [];
+  const last = items[items.length - 1];
+  assert.ok(last, 'the row ends with one step');
+  assert.match(last, /aria-current="page"/, 'the last step marks the current page');
+  assert.doesNotMatch(last, /<a /, 'the last step is not a link');
+});
+
+test('every breadcrumb separator is aria-hidden', () => {
+  const html = readIndex();
+  const ol = html.match(/<nav[^>]*data-breadcrumb[^>]*>[\s\S]*?<ol>([\s\S]*?)<\/ol>/)[1];
+  const separators = ol.match(/<span[^>]*>\\<\/span>/g) || [];
+  assert.ok(separators.length > 0, 'the row draws at least one separator');
+  for (const span of separators) {
+    assert.match(span, /aria-hidden="true"/, `separator ${span} must be aria-hidden`);
+  }
+});
+
 test('the row script stays inline beside the router', () => {
   const html = readIndex();
   const refs = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);

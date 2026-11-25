@@ -822,8 +822,6 @@ test('the breadcrumb row names the view and stays in one line when narrow', asyn
 
   const crumbs = page.locator('.breadcrumb');
   await expect(crumbs).toHaveCount(1);
-  const lines = await crumbs.locator('ol').evaluate((ol) => ol.getClientRects().length);
-  expect(lines).toBe(1);
   await expect(crumbs.locator('ol li').last()).toContainText('Smiles Sadistic Adventure');
 
   // The row owns the top of the shell. The header sits under it.
@@ -833,6 +831,29 @@ test('the breadcrumb row names the view and stays in one line when narrow', asyn
   }));
   expect(order.rowTop).toBe(0);
   expect(order.headerTop).toBeGreaterThan(0);
+
+  // The real game trail fits at 390 px, so plant a trail that does not. The
+  // row must collapse its topmost steps until the rest fits. Without the
+  // collapse the row overflows, so the fit measurement fails.
+  await page.evaluate(() => {
+    const nav = document.querySelector('[data-breadcrumb]');
+    const span = document.createElement('span');
+    span.hidden = true;
+    span.dataset.trailFor = 'test-wide';
+    span.dataset.trail =
+      'LeftMostStepIsLong|a|SecondStepIsLong|b|ThirdStepIsLong|c|RightMostStep|';
+    nav.append(span);
+    document.dispatchEvent(new CustomEvent('viewchange', { detail: { name: 'test-wide' } }));
+  });
+
+  // The fit is the point. The row may clip only when the spec allows it, so
+  // the nav itself must never scroll sideways.
+  const fit = await page.evaluate(() => {
+    const nav = document.querySelector('[data-breadcrumb]');
+    return { scrollWidth: nav.scrollWidth, clientWidth: nav.clientWidth };
+  });
+  expect(fit.scrollWidth).toBeLessThanOrEqual(fit.clientWidth);
+  await expect(crumbs.locator('ol .crumb-more')).toHaveCount(1);
 });
 
 test('the row hides its topmost steps under one ellipsis and keeps the last two', async ({
@@ -856,12 +877,19 @@ test('the row hides its topmost steps under one ellipsis and keeps the last two'
 
   const crumbs = page.locator('.breadcrumb');
   const more = crumbs.locator('ol .crumb-more');
+
+  // The fit is the point. The measured box is the nav, not the list, because
+  // a nowrap flex list reports one rect even when it overflows.
+  const fit = await page.evaluate(() => {
+    const nav = document.querySelector('[data-breadcrumb]');
+    return { scrollWidth: nav.scrollWidth, clientWidth: nav.clientWidth };
+  });
+  expect(fit.scrollWidth).toBeLessThanOrEqual(fit.clientWidth);
+
   await expect(more).toHaveCount(1);
   await expect(more).toHaveAttribute('aria-hidden', 'true');
   await expect(crumbs.locator('ol li').last()).toContainText('RightMostStep');
   await expect(crumbs.locator('ol')).toContainText('ThirdStep');
-  const lines = await crumbs.locator('ol').evaluate((ol) => ol.getClientRects().length);
-  expect(lines).toBe(1);
 });
 
 test('the sub-tab bar holds still above the scrolling body', async ({ page }) => {
