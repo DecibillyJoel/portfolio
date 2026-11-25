@@ -156,7 +156,9 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
   // A short address such as `#homelab/SystemComponents/Thing` must read one
   // way. So no two records inside one group may share a segment. The scope is
   // one group at a time. A connection is one record, so it is checked inside
-  // each of its two groups, and it is checked against the devices too.
+  // each of its two groups, and it is checked against the devices too. The
+  // groups claim their own segments in one shared scope, because a group
+  // segment is the first segment of every address below it.
   const segmentsByGroup = {};
   const claim = (group, segment, label) => {
     const seats = (segmentsByGroup[group] ??= new Map());
@@ -168,6 +170,8 @@ export function buildHomelabTree({ groups = [], devices = [], wires = [] } = {})
     }
     seats.set(segment, label);
   };
+  // The homelab root holds the groups, so one segment under it reads one way.
+  for (const group of orderedGroups) claim(HOMELAB, segmentOfGroup(group.id), `group "${group.id}"`);
   for (const node of Object.values(devicesById)) claim(node.group, segmentOf(node.name), `device "${node.id}"`);
   for (const wire of Object.values(wiresById)) {
     const label = `wire "${wire.id}"`;

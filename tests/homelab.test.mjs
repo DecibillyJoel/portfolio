@@ -179,6 +179,13 @@ test('every level declares one trail for each of its addresses', () => {
   const t = realTree();
   for (const level of t.levels) {
     assert.ok(Array.isArray(level.hashes) && level.hashes.length > 0, `${level.kind} needs addresses`);
+    // The router resolves an address by its segments, so every level's segment
+    // must match the pattern. A bad segment fails at click time otherwise.
+    assert.match(
+      level.segment,
+      /^[A-Za-z0-9][A-Za-z0-9-]*$/,
+      `${level.kind} ${level.id} segment ${level.segment}`,
+    );
     assert.deepEqual(
       Object.keys(level.trailFor).sort(),
       [...level.hashes].sort(),
@@ -235,6 +242,16 @@ test('a group addresses itself by its own record segment', () => {
     level.trailFor['homelab/HumanInterfaceDevices'],
     'Projects|projects|Homelab|homelab|Human interface devices|',
   );
+});
+
+test('two groups that share a segment raise', () => {
+  // A group segment is the first segment of an address, so two groups with one
+  // segment give one address two meanings. A connection between them would
+  // declare two addresses that collapse to one trail key.
+  const one = g('g1');
+  const two = g('g2', 20);
+  two.data.segment = 'g1';
+  throws(() => buildHomelabTree({ groups: [one, two], devices: [], wires: [] }), /segment/);
 });
 
 test('one segment in two groups is not a collision', () => {
