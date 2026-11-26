@@ -892,6 +892,59 @@ test('the row hides its topmost steps under one ellipsis and keeps the last two'
   await expect(crumbs.locator('ol')).toContainText('ThirdStep');
 });
 
+test('a title too wide for the row is cut with an ellipsis, never clipped', async ({ page }) => {
+  await blockEmbed(page);
+
+  // A long real title on a real address. The row cannot fit it beside its
+  // parent at this width, so the title itself must give way.
+  for (const width of [390, 320, 280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto('/#homelab/SystemInterfaceDevices/BabyfaceProFS');
+
+    const where = `${width}px`;
+    const fit = await page.evaluate(() => {
+      const nav = document.querySelector('[data-breadcrumb]');
+      const current = nav.querySelector('[aria-current="page"]');
+      const box = current.getBoundingClientRect();
+      const navBox = nav.getBoundingClientRect();
+      return {
+        overflow: nav.scrollWidth - nav.clientWidth,
+        // The title must end at or before the row's own inner edge, so it can
+        // never sit past the padding and leave the page.
+        past: Math.round(box.right - (navBox.right - 24)),
+        cut: current.scrollWidth - current.clientWidth,
+        box: Math.round(box.width),
+        text: current.textContent,
+      };
+    });
+
+    // No sideways overflow: the row itself must never scroll.
+    expect(fit.overflow, `row overflow at ${where}`).toBeLessThanOrEqual(0);
+    // The title is inside the row, not beyond its right edge.
+    expect(fit.past, `title past the row edge at ${where}`).toBeLessThanOrEqual(1);
+    // The title is really truncated, so the ellipsis has something to say.
+    // A title cut to no width at all is not a cut, it is a missing step.
+    if (fit.cut > 0) expect(fit.box, `title width at ${where}`).toBeGreaterThan(24);
+
+    // The row is always ONE line. A narrow row must never wrap a separator
+    // onto a second line under its own label, which the old flex rules did.
+    const rows = await page.evaluate(() => {
+      const nav = document.querySelector('[data-breadcrumb]');
+      const ol = nav.querySelector('ol');
+      // A probe measures one line of text in the row's own font, so the check
+      // needs no hard-coded pixel height.
+      const probe = document.createElement('span');
+      probe.textContent = 'X';
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${getComputedStyle(ol).font};`;
+      nav.appendChild(probe);
+      const oneLine = probe.getBoundingClientRect().height;
+      probe.remove();
+      return { rows: Math.round(ol.getBoundingClientRect().height / oneLine * 10) / 10 };
+    });
+    expect(rows.rows, `the row wrapped past one line at ${where}`).toBeLessThan(1.6);
+  }
+});
+
 test('the sub-tab bar holds still above the scrolling body', async ({ page }) => {
   await blockEmbed(page);
   await page.setViewportSize({ width: 390, height: 844 });

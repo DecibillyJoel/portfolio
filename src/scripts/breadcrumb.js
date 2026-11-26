@@ -81,13 +81,21 @@ export function initBreadcrumb(root = document) {
 
   // The row stays one line. While it overflows, hide the topmost step and stand
   // one ellipsis in its place. The last two steps always stay.
+  //
+  // Hiding cannot solve every overflow: a long title beside its parent may still
+  // not fit at the narrowest width. When the hiding is spent, the current step
+  // is the one that gives way, and the markup marks it so the stylesheet can cut
+  // it. The mark is cleared first, because a shrunk title would otherwise hide
+  // the overflow from the measurement below and stop the hiding too early.
   const fit = () => {
     hidden = 0;
+    ol.removeAttribute('data-min');
     render();
     while (hidden < steps.length - 2 && nav.scrollWidth > nav.clientWidth) {
       hidden += 1;
       render();
     }
+    if (nav.scrollWidth > nav.clientWidth) ol.setAttribute('data-min', '');
   };
 
   root.addEventListener('viewchange', (event) => {

@@ -211,6 +211,8 @@ main > [data-panel='projects']:not([hidden]) {
   padding: 0;
 }
 
+
+
 .breadcrumb a {
   color: var(--green);
   text-decoration: none;
@@ -222,6 +224,44 @@ main > [data-panel='projects']:not([hidden]) {
 
 .breadcrumb [aria-hidden='true'] {
   color: var(--muted);
+}
+
+/* When the trail is down to its last two steps and the pair still does not fit,
+   the steps themselves must give way, so the last one trails off inside the row
+   instead of running past the edge. The parent yields first: it names where you
+   are, and the current step names the page. Only when the parent is spent does
+   the current step start to trail off. The script marks this state, so the
+   measurement that hides the topmost steps stays honest. */
+.breadcrumb ol[data-min] > li:not(.root):not(.crumb-more) {
+  display: flex;
+  min-width: 0;
+}
+
+/* The label is the box that gives way. Putting the cut on the step would leave
+   the label inside it free to overflow. The step is a flex row, so the label
+   shrinks and the separator beside it keeps its place on the same line. */
+.breadcrumb ol[data-min] > li:not(.root):not(.crumb-more) > a,
+.breadcrumb ol[data-min] > li:not(.root):not(.crumb-more) > [aria-current] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A separator never shrinks, and it never leaves the line of its own label. */
+.breadcrumb ol[data-min] > li > [aria-hidden='true'] {
+  flex: none;
+}
+
+.breadcrumb ol[data-min] > li > .root,
+.breadcrumb ol[data-min] > li.crumb-more,
+.breadcrumb ol[data-min] > .root,
+.breadcrumb ol[data-min] > .crumb-more {
+  flex: none;
+}
+
+.breadcrumb ol[data-min] > li:nth-last-child(2) {
+  flex-shrink: 1000;
 }
 
 /* One heading style for every view. The heading sits close to the line under
