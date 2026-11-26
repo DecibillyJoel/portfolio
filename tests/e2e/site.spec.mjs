@@ -922,6 +922,46 @@ test('a title too wide for the row is cut with an ellipsis, never clipped', asyn
     expect(fit.overflow, `row overflow at ${where}`).toBeLessThanOrEqual(0);
     // The title is inside the row, not beyond its right edge.
     expect(fit.past, `title past the row edge at ${where}`).toBeLessThanOrEqual(1);
+
+    // No step may paint over the step before it. A step free to shrink past
+    // its own label lets that label leave the step and cover the next one, so
+    // the row must be read as a sequence of boxes that never cross.
+    const boxes = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-breadcrumb] ol > li')].map((li) => {
+        const box = li.getBoundingClientRect();
+        return { left: Math.round(box.left), right: Math.round(box.right) };
+      }),
+    );
+    for (let i = 1; i < boxes.length; i += 1) {
+      expect(boxes[i].left, `step ${i} overlaps step ${i - 1} at ${where}`).toBeGreaterThanOrEqual(
+        boxes[i - 1].right - 1,
+      );
+    }
+
+    // A label must stay INSIDE its own step. The step boxes never cross, so the
+    // overlap check above cannot see the real fault: a step whose box shrinks to
+    // nothing while its label keeps painting at full width. That label then
+    // covers the step that follows it. Measure the label against its own step.
+    const escapes = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-breadcrumb] ol > li')]
+        .map((li) => {
+          const label = li.querySelector('a, [aria-current]');
+          if (!label) return null;
+          const step = li.getBoundingClientRect();
+          const text = label.getBoundingClientRect();
+          return {
+            name: label.textContent.trim().slice(0, 12),
+            step: Math.round(step.width),
+            label: Math.round(text.width),
+            escapes: Math.round(text.right - step.right),
+          };
+        })
+        .filter((row) => row !== null && row.escapes > 1),
+    );
+    expect(
+      escapes,
+      `a label left its own step at ${where}: ${JSON.stringify(escapes)}`,
+    ).toEqual([]);
     // The cut runs in two stages. The PARENT gives way first, and it stops at
     // three letters plus the ellipsis. Only then does the CURRENT title shrink,
     // which is why the title matters more than the folder it sits in.
@@ -929,18 +969,44 @@ test('a title too wide for the row is cut with an ellipsis, never clipped', asyn
       const nav = document.querySelector('[data-breadcrumb]');
       const steps = [...nav.querySelectorAll('ol > li')].map((li) => {
         const label = li.querySelector('a, [aria-current]') ?? li;
-        const box = Math.round(label.getBoundingClientRect().width);
-        return { box, natural: Math.round(label.scrollWidth) };
+        // The FULL width of the label's text, measured in the row's own font,
+        // so `natural` is what the label wants and `box` is what it got.
+        const style = getComputedStyle(label);
+        const probe = document.createElement('span');
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${style.font}`;
+        probe.textContent = label.textContent;
+        document.body.append(probe);
+        const natural = probe.getBoundingClientRect().width;
+        probe.remove();
+        return {
+          box: Math.round(label.getBoundingClientRect().width),
+          natural: Math.round(natural),
+        };
       });
       return { parent: steps.at(-2), current: steps.at(-1) };
     });
-    // Stage one: the parent shrank, and it never went below its floor.
+    // Stage one: the parent shrank, and it never went below its floor. The
+    // floor is three letters plus the ellipsis, which is four characters of the
+    // row's mono font and so four `ch` at any size.
     expect(widths.parent.box, `the parent did not give way at ${where}`).toBeLessThan(
       widths.parent.natural,
     );
-    expect(widths.parent.box, `the parent fell under its floor at ${where}`).toBeGreaterThanOrEqual(
-      30,
-    );
+    const floor = await page.evaluate(() => {
+      const label =
+        document.querySelector('[data-breadcrumb] ol > li:not(.root):not(.crumb-more) [aria-current]') ??
+        document.querySelector('[data-breadcrumb] ol > li:not(.root):not(.crumb-more) a');
+      const probe = document.createElement('span');
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${getComputedStyle(label).font}`;
+      probe.textContent = '000\u2026';
+      document.body.append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return Math.round(width);
+    });
+    expect(
+      widths.parent.box,
+      `the parent fell under three letters at ${where}`,
+    ).toBeGreaterThanOrEqual(floor - 1);
     // Stage two: the title keeps its whole width while the parent still has
     // room to give, and starts to shrink only after the parent hits the floor.
     const parentAtFloor = widths.parent.box <= 36;
@@ -978,20 +1044,64 @@ test('the parent folder gives way before the current title', async ({ page }) =>
       const nav = document.querySelector('[data-breadcrumb]');
       const steps = [...nav.querySelectorAll('ol > li')].map((li) => {
         const label = li.querySelector('a, [aria-current]') ?? li;
+        // Measure the label's whole text in the row's own font. `scrollWidth`
+        // reports the box, not the text, so it cannot tell a cut label from one
+        // that happens to fit.
+        const style = getComputedStyle(label);
+        const probe = document.createElement('span');
+        probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${style.font}`;
+        probe.textContent = label.textContent;
+        document.body.append(probe);
+        const natural = probe.getBoundingClientRect().width;
+        probe.remove();
         return {
           box: Math.round(label.getBoundingClientRect().width),
-          natural: Math.round(label.scrollWidth),
+          natural: Math.round(natural),
         };
       });
       return { parent: steps.at(-2), current: steps.at(-1) };
     });
 
-  // A width where the title still fits beside a shortened parent.
+  // A width where the title still fits beside a shortened parent. The parent
+  // gives way ON ITS OWN: the title keeps every pixel while the parent still
+  // has room, which is the whole point of giving the parent the higher shrink
+  // factor.
   await page.setViewportSize({ width: 390, height: 720 });
   await page.waitForTimeout(150);
   const snug = await read();
   expect(snug.parent.box).toBeLessThan(snug.parent.natural);
-  expect(snug.current.box).toBeGreaterThanOrEqual(snug.current.natural - 1);
+  expect(snug.current.box, 'the title shrank while the parent still had room').toBeGreaterThanOrEqual(
+    snug.current.natural - 1,
+  );
+
+  // Walk the width down. The parent must give way ALONE until it reaches its
+  // floor, and only then may the title start. A row that shrinks both at once
+  // fails here, which is the defect the reader reported.
+  const floor = await page.evaluate(() => {
+    const label = document.querySelector('[data-breadcrumb] ol > li:not(.root):not(.crumb-more) a');
+    const probe = document.createElement('span');
+    probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${getComputedStyle(label).font}`;
+    probe.textContent = '000\u2026';
+    document.body.append(probe);
+    const width = probe.getBoundingClientRect().width;
+    probe.remove();
+    return width;
+  });
+  let titleStarted = false;
+  for (const width of [370, 350, 330, 310, 300, 290, 280, 260]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.waitForTimeout(120);
+    const step = await read();
+    const parentSpent = step.parent.box <= floor + 1;
+    if (!parentSpent && !titleStarted) {
+      expect(
+        step.current.box,
+        `the title shrank before the parent reached its floor, at ${width}px`,
+      ).toBeGreaterThanOrEqual(step.current.natural - 1);
+    }
+    if (parentSpent) titleStarted = true;
+  }
+  expect(titleStarted, 'the parent never reached its floor in the widths tested').toBe(true);
 
   // A width where the parent has nothing left to give. The title now shrinks,
   // and the row still holds one line without overflow.
@@ -999,6 +1109,8 @@ test('the parent folder gives way before the current title', async ({ page }) =>
   await page.waitForTimeout(150);
   const tight = await read();
   expect(tight.current.box).toBeLessThan(tight.current.natural);
+  // The parent stays at its floor: three letters and the ellipsis remain.
+  expect(tight.parent.box).toBeGreaterThanOrEqual(floor - 1);
   const overflow = await page.evaluate(() => {
     const nav = document.querySelector('[data-breadcrumb]');
     return nav.scrollWidth - nav.clientWidth;

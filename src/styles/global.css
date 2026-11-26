@@ -262,9 +262,16 @@ main > [data-panel='projects']:not([hidden]) {
 
 /* The parent folder gives way FIRST, because the current title matters more.
    The parent stops at three letters and an ellipsis, so the reader can still
-   tell which folder they are in. */
+   tell which folder they are in.
+
+   The floor belongs to the step, not only to the label inside it. A step free
+   to shrink past its own label lets that label paint outside the step and over
+   the next one. The step is a flex row of the label, a space and the separator,
+   so its floor is four characters of label plus those two. In the row's mono
+   font one `ch` is one character, so the floor holds at any size. */
 .breadcrumb ol[data-min] > li:not(.root):not(.crumb-more):not(:last-child) {
   flex-shrink: 1000;
+  min-width: 5ch;
 }
 
 .breadcrumb ol[data-min] > li:not(.root):not(.crumb-more):not(:last-child) > a,
