@@ -260,8 +260,23 @@ main > [data-panel='projects']:not([hidden]) {
   flex: none;
 }
 
-.breadcrumb ol[data-min] > li:nth-last-child(2) {
+/* The parent folder gives way FIRST, because the current title matters more.
+   The parent stops at three letters and an ellipsis, so the reader can still
+   tell which folder they are in. */
+.breadcrumb ol[data-min] > li:not(.root):not(.crumb-more):not(:last-child) {
   flex-shrink: 1000;
+}
+
+.breadcrumb ol[data-min] > li:not(.root):not(.crumb-more):not(:last-child) > a,
+.breadcrumb ol[data-min] > li:not(.root):not(.crumb-more):not(:last-child) > [aria-current] {
+  /* Three letters plus the ellipsis, in the row's own mono font. */
+  min-width: 4ch;
+}
+
+/* Only when the parent can shrink no further does the current title give way.
+   The title may then shrink to the bare ellipsis, so the row never overflows. */
+.breadcrumb ol[data-min] > li:last-child {
+  flex-shrink: 1;
 }
 
 /* One heading style for every view. The heading sits close to the line under

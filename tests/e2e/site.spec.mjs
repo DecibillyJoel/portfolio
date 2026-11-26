@@ -896,8 +896,8 @@ test('a title too wide for the row is cut with an ellipsis, never clipped', asyn
   await blockEmbed(page);
 
   // A long real title on a real address. The row cannot fit it beside its
-  // parent at this width, so the title itself must give way.
-  for (const width of [390, 320, 280]) {
+  // parent at this width, so the parent gives way first, then the title.
+  for (const width of [390, 360, 320, 280, 220]) {
     await page.setViewportSize({ width, height: 720 });
     await page.goto('/#homelab/SystemInterfaceDevices/BabyfaceProFS');
 
@@ -922,9 +922,33 @@ test('a title too wide for the row is cut with an ellipsis, never clipped', asyn
     expect(fit.overflow, `row overflow at ${where}`).toBeLessThanOrEqual(0);
     // The title is inside the row, not beyond its right edge.
     expect(fit.past, `title past the row edge at ${where}`).toBeLessThanOrEqual(1);
-    // The title is really truncated, so the ellipsis has something to say.
-    // A title cut to no width at all is not a cut, it is a missing step.
-    if (fit.cut > 0) expect(fit.box, `title width at ${where}`).toBeGreaterThan(24);
+    // The cut runs in two stages. The PARENT gives way first, and it stops at
+    // three letters plus the ellipsis. Only then does the CURRENT title shrink,
+    // which is why the title matters more than the folder it sits in.
+    const widths = await page.evaluate(() => {
+      const nav = document.querySelector('[data-breadcrumb]');
+      const steps = [...nav.querySelectorAll('ol > li')].map((li) => {
+        const label = li.querySelector('a, [aria-current]') ?? li;
+        const box = Math.round(label.getBoundingClientRect().width);
+        return { box, natural: Math.round(label.scrollWidth) };
+      });
+      return { parent: steps.at(-2), current: steps.at(-1) };
+    });
+    // Stage one: the parent shrank, and it never went below its floor.
+    expect(widths.parent.box, `the parent did not give way at ${where}`).toBeLessThan(
+      widths.parent.natural,
+    );
+    expect(widths.parent.box, `the parent fell under its floor at ${where}`).toBeGreaterThanOrEqual(
+      30,
+    );
+    // Stage two: the title keeps its whole width while the parent still has
+    // room to give, and starts to shrink only after the parent hits the floor.
+    const parentAtFloor = widths.parent.box <= 36;
+    if (!parentAtFloor) {
+      expect(widths.current.box, `the title shrank early at ${where}`).toBeGreaterThanOrEqual(
+        widths.current.natural - 1,
+      );
+    }
 
     // The row is always ONE line. A narrow row must never wrap a separator
     // onto a second line under its own label, which the old flex rules did.
@@ -943,6 +967,43 @@ test('a title too wide for the row is cut with an ellipsis, never clipped', asyn
     });
     expect(rows.rows, `the row wrapped past one line at ${where}`).toBeLessThan(1.6);
   }
+});
+
+test('the parent folder gives way before the current title', async ({ page }) => {
+  await blockEmbed(page);
+  await page.goto('/#homelab/SystemInterfaceDevices/BabyfaceProFS');
+
+  const read = () =>
+    page.evaluate(() => {
+      const nav = document.querySelector('[data-breadcrumb]');
+      const steps = [...nav.querySelectorAll('ol > li')].map((li) => {
+        const label = li.querySelector('a, [aria-current]') ?? li;
+        return {
+          box: Math.round(label.getBoundingClientRect().width),
+          natural: Math.round(label.scrollWidth),
+        };
+      });
+      return { parent: steps.at(-2), current: steps.at(-1) };
+    });
+
+  // A width where the title still fits beside a shortened parent.
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.waitForTimeout(150);
+  const snug = await read();
+  expect(snug.parent.box).toBeLessThan(snug.parent.natural);
+  expect(snug.current.box).toBeGreaterThanOrEqual(snug.current.natural - 1);
+
+  // A width where the parent has nothing left to give. The title now shrinks,
+  // and the row still holds one line without overflow.
+  await page.setViewportSize({ width: 220, height: 720 });
+  await page.waitForTimeout(150);
+  const tight = await read();
+  expect(tight.current.box).toBeLessThan(tight.current.natural);
+  const overflow = await page.evaluate(() => {
+    const nav = document.querySelector('[data-breadcrumb]');
+    return nav.scrollWidth - nav.clientWidth;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test('the sub-tab bar holds still above the scrolling body', async ({ page }) => {
