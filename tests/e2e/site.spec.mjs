@@ -985,31 +985,51 @@ test('a title too wide for the row is cut with an ellipsis, never clipped', asyn
       });
       return { parent: steps.at(-2), current: steps.at(-1) };
     });
-    // Stage one: the parent shrank, and it never went below its floor. The
-    // floor is three letters plus the ellipsis, which is four characters of the
-    // row's mono font and so four `ch` at any size.
+    // Stage one: the parent shrank, and it never went below its floor. Read the
+    // declared floor rather than guessing it from the text, so a change to the
+    // stylesheet updates this check instead of failing it.
     expect(widths.parent.box, `the parent did not give way at ${where}`).toBeLessThan(
       widths.parent.natural,
     );
+    // The floor that matters is the PARENT step's, which is second from the end.
+    // The current title is the last step and has its own, much smaller floor.
     const floor = await page.evaluate(() => {
-      const label =
-        document.querySelector('[data-breadcrumb] ol > li:not(.root):not(.crumb-more) [aria-current]') ??
-        document.querySelector('[data-breadcrumb] ol > li:not(.root):not(.crumb-more) a');
-      const probe = document.createElement('span');
-      probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${getComputedStyle(label).font}`;
-      probe.textContent = '000\u2026';
-      document.body.append(probe);
-      const width = probe.getBoundingClientRect().width;
-      probe.remove();
-      return Math.round(width);
+      const li = document.querySelector('[data-breadcrumb] ol > li:nth-last-child(2)');
+      const label = li.querySelector('a, [aria-current]');
+      return Number.parseFloat(getComputedStyle(label).minWidth);
     });
     expect(
       widths.parent.box,
-      `the parent fell under three letters at ${where}`,
-    ).toBeGreaterThanOrEqual(floor - 1);
+      `the parent fell under its own floor at ${where}`,
+    ).toBeGreaterThanOrEqual(Math.floor(floor) - 1);
+    // The floor is a real content floor, not an arbitrary width: three letters
+    // plus the ellipsis must fit inside it, and a fourth letter must not. This
+    // is what keeps the folder readable as three characters, never two, and it
+    // is the defect the reader reported twice.
+    const letters = await page.evaluate(() => {
+      const li = document.querySelector('[data-breadcrumb] ol > li:nth-last-child(2)');
+      const label = li.querySelector('a, [aria-current]');
+      const style = getComputedStyle(label);
+      const probe = document.createElement('span');
+      probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${style.font}`;
+      document.body.append(probe);
+      const fits = (count) => {
+        probe.textContent = `${label.textContent.slice(0, count)}\u2026`;
+        return probe.getBoundingClientRect().width;
+      };
+      // The widest step that is not the title, measured at its floor.
+      let count = 1;
+      while (count < 8 && fits(count) <= label.getBoundingClientRect().width + 0.01) count += 1;
+      probe.remove();
+      return count - 1;
+    });
+    // Only meaningful where the parent has actually been cut to its floor.
+    if (widths.parent.box <= Math.ceil(floor)) {
+      expect(letters, `the parent showed ${letters} letters at ${where}`).toBeGreaterThanOrEqual(3);
+    }
     // Stage two: the title keeps its whole width while the parent still has
     // room to give, and starts to shrink only after the parent hits the floor.
-    const parentAtFloor = widths.parent.box <= 36;
+    const parentAtFloor = widths.parent.box <= Math.ceil(floor);
     if (!parentAtFloor) {
       expect(widths.current.box, `the title shrank early at ${where}`).toBeGreaterThanOrEqual(
         widths.current.natural - 1,
@@ -1077,15 +1097,13 @@ test('the parent folder gives way before the current title', async ({ page }) =>
   // Walk the width down. The parent must give way ALONE until it reaches its
   // floor, and only then may the title start. A row that shrinks both at once
   // fails here, which is the defect the reader reported.
+  // The parent's floor is the width the row declares for it, so read that
+  // value rather than guess it from the text. A guessed value drifts from the
+  // stylesheet and then reports a false failure.
   const floor = await page.evaluate(() => {
-    const label = document.querySelector('[data-breadcrumb] ol > li:not(.root):not(.crumb-more) a');
-    const probe = document.createElement('span');
-    probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${getComputedStyle(label).font}`;
-    probe.textContent = '000\u2026';
-    document.body.append(probe);
-    const width = probe.getBoundingClientRect().width;
-    probe.remove();
-    return width;
+    const li = document.querySelector('[data-breadcrumb] ol > li:nth-last-child(2)');
+    const label = li.querySelector('a, [aria-current]');
+    return Number.parseFloat(getComputedStyle(label).minWidth);
   });
   let titleStarted = false;
   for (const width of [370, 350, 330, 310, 300, 290, 280, 260]) {
@@ -1111,6 +1129,26 @@ test('the parent folder gives way before the current title', async ({ page }) =>
   expect(tight.current.box).toBeLessThan(tight.current.natural);
   // The parent stays at its floor: three letters and the ellipsis remain.
   expect(tight.parent.box).toBeGreaterThanOrEqual(floor - 1);
+  // The floor must really show THREE letters, not two. The floor and the
+  // ellipsis advance are not exactly equal, so a floor that looks right can
+  // still leave two letters on screen. Measure the letters that fit.
+  const letters = await page.evaluate(() => {
+    const li = document.querySelector('[data-breadcrumb] ol > li:nth-last-child(2)');
+    const label = li.querySelector('a, [aria-current]');
+    const style = getComputedStyle(label);
+    const probe = document.createElement('span');
+    probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${style.font}`;
+    document.body.append(probe);
+    const fits = (count) => {
+      probe.textContent = `${label.textContent.slice(0, count)}\u2026`;
+      return probe.getBoundingClientRect().width;
+    };
+    let count = 1;
+    while (count < 8 && fits(count) <= label.getBoundingClientRect().width + 0.01) count += 1;
+    probe.remove();
+    return count - 1;
+  });
+  expect(letters, 'the parent must keep at least three letters').toBeGreaterThanOrEqual(3);
   const overflow = await page.evaluate(() => {
     const nav = document.querySelector('[data-breadcrumb]');
     return nav.scrollWidth - nav.clientWidth;

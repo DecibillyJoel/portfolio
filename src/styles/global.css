@@ -267,17 +267,22 @@ main > [data-panel='projects']:not([hidden]) {
    The floor belongs to the step, not only to the label inside it. A step free
    to shrink past its own label lets that label paint outside the step and over
    the next one. The step is a flex row of the label, a space and the separator,
-   so its floor is four characters of label plus those two. In the row's mono
-   font one `ch` is one character, so the floor holds at any size. */
+   so its floor is the label floor plus the separator. In the row's mono font
+   one `ch` is one character, so the floor holds at any size.
+
+   Each floor carries a hair of slack. `ch` is the width of the digit zero, and
+   the ellipsis is a trace wider than that, so four `ch` is very slightly less
+   than three letters plus the ellipsis. Without the slack the row shows only
+   two letters. One pixel is far more than the difference and is invisible. */
 .breadcrumb ol[data-min] > li:not(.root):not(.crumb-more):not(:last-child) {
   flex-shrink: 1000;
-  min-width: 5ch;
+  min-width: calc(5ch + 1px);
 }
 
 .breadcrumb ol[data-min] > li:not(.root):not(.crumb-more):not(:last-child) > a,
 .breadcrumb ol[data-min] > li:not(.root):not(.crumb-more):not(:last-child) > [aria-current] {
   /* Three letters plus the ellipsis, in the row's own mono font. */
-  min-width: 4ch;
+  min-width: calc(4ch + 1px);
 }
 
 /* Only when the parent can shrink no further does the current title give way.
