@@ -8,7 +8,7 @@ export const site = {
   // `public/og.png` is exactly these pixels. The test suite measures the file.
   imageWidth: 1200,
   imageHeight: 630,
-  imageAlt: 'The @JoeOfSomeTrades helmet avatar beside the handle, on a dark background.',
+  imageAlt: 'The @JoeOfSomeTrades portrait beside the handle, on a dark background.',
   // What the person knows about. The structured data publishes this list.
   topics: [
     'Information technology',

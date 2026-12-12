@@ -401,6 +401,28 @@ test('both header marks use the small WebP mark and keep the PNG favicon', () =>
   }
 });
 
+test('the two marks resolve to square, single-pixel-art images', () => {
+  // The HTML can point at a file that is missing or the wrong shape. Read the
+  // files themselves and measure them, so a bad export fails here rather than
+  // on the page.
+  const png = readFileSync(join(DIST, 'favicon.png'));
+  assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.equal(png.readUInt32BE(16), 64, 'the favicon is 64 px wide');
+  assert.equal(png.readUInt32BE(20), 64, 'the favicon is 64 px tall');
+
+  const webp = readFileSync(join(DIST, 'monogram.webp'));
+  // A WebP file starts with `RIFF`, four bytes of length, then `WEBP`.
+  assert.equal(webp.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(webp.subarray(8, 12).toString('ascii'), 'WEBP');
+  // The canvas, in the `VP8X` chunk the exporter writes for a plain lossless
+  // image. The stored size is one less than the real one.
+  assert.equal(webp.subarray(12, 16).toString('ascii'), 'VP8X');
+  const width = 1 + (webp[24] | (webp[25] << 8) | (webp[26] << 16));
+  const height = 1 + (webp[27] | (webp[28] << 8) | (webp[29] << 16));
+  assert.equal(width, 60, 'the header mark is 60 px wide');
+  assert.equal(height, 60, 'the header mark is 60 px tall');
+});
+
 test('_headers ships the security headers and a report only CSP', () => {
   const headers = readFileSync(join(DIST, '_headers'), 'utf8');
   assert.match(headers, /^\/\*$/m);

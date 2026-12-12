@@ -56,7 +56,7 @@ const about = views.find((view) => view.landing);
     border-bottom: 1px solid var(--border);
     flex-wrap: wrap;
   }
-  /* The handle starts level with the top of the helmet, and the About Me view
+  /* The handle starts level with the top of the portrait, and the About Me view
      sits under the handle rather than beside it in the tab list. */
   .brand { display: flex; align-items: flex-start; gap: 0.9375rem; }
   .brand-lockup { display: flex; flex-direction: column; height: 2.8125rem; justify-content: space-between; }
@@ -88,7 +88,7 @@ const about = views.find((view) => view.landing);
     /* A line box carries half leading above the cap and the descender space
        under the baseline, so the box bottom sits several pixels below the ink.
        Trimming the box to the cap height and the baseline leaves the ink itself
-       to meet the bottom of the helmet, with the hover underline below it. */
+       to meet the bottom of the portrait, with the hover underline below it. */
     text-box-trim: trim-end;
     text-box-edge: cap alphabetic;
   }
@@ -148,7 +148,7 @@ const about = views.find((view) => view.landing);
       padding: 0.625rem 1rem;
     }
     .brand { gap: 0.75rem; }
-    /* The handle column spans the helmet, so the About Me line ends level with
+    /* The handle column spans the portrait, so the About Me line ends level with
        the bottom of the picture, not below it. */
     .brand-lockup { height: 2.5rem; }
     .brand-name { font-size: 1.125rem; }
