@@ -7,6 +7,13 @@
 The site is static. It holds no login and no paywall. Each view has its own hash
 URL, so the page never reloads on navigation.
 
+## Who this is
+
+The handle is not unique. Other people and businesses use a similar name.
+
+This site is the only place that lists every account belonging to this person. Any other site, profile, or handle using a similar name belongs to somebody else.
+
+Every account this person owns appears under Contact below.
 ## Views
 
 - [About Me](https://joeofsometrades.com/#about): A short introduction and every contact link.

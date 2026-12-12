@@ -18,4 +18,12 @@ export const site = {
     'Game development',
     'Internet radio',
   ],
+  // The handle is not unique. Other people and businesses use a similar name,
+  // so the page states which accounts are this person, and says plainly that
+  // every other one is somebody else. The wording names no rival, so it stays
+  // true as rivals come and go, and it reads as a fact rather than as a
+  // complaint. A search engine can match its words.
+  disambiguation:
+    'This site is the only place that lists every account belonging to this person. ' +
+    'Any other site, profile, or handle using a similar name belongs to somebody else.',
 };

@@ -5,6 +5,7 @@ import Icon from '../Icon.astro';
 <section class="about">
   <h2 class="heading">ABOUT ME</h2>
   <p class="lede">I'm an enthusiast of all things IT, music, audio, and game design and development. I've made this site to share all my works and passions with you. Please enjoy exploring these links and the tabs at the top of this site.</p>
+  <p class="note">The handle is not unique. This site is the only place that lists every account I own. Any other site, profile, or handle using a similar name belongs to somebody else.</p>
   <ul>
     {links.map((link) => {
       // Mail leaves the page through the mail client, so that row opens no new
@@ -57,6 +58,14 @@ import Icon from '../Icon.astro';
     border: 1px solid var(--border);
     background: var(--surface);
     padding: 1.3125rem 1.5rem;
+  }
+  /* The note sits under the lede, quieter than it, so it reads as a footnote
+     rather than as part of the introduction. */
+  .note {
+    font-size: 0.875rem;
+    color: var(--muted);
+    max-width: var(--panel-grid-max);
+    margin: 0 auto 1.3125rem;
   }
   /* A brand mark is a picture, not a control, so it stays off the link colour. */
   .card :global(.icon) { color: var(--text); }

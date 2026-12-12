@@ -33,6 +33,7 @@ export function buildStructuredData(origin) {
       image: `${root}${site.image}`,
       email: findLink('email')?.value,
       description: site.description,
+      disambiguatingDescription: site.disambiguation,
       knowsAbout: site.topics,
       // The radio station is its own node below, so it is not a profile link.
       sameAs: links

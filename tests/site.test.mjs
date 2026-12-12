@@ -998,6 +998,20 @@ test('the person node carries the profiles, the credentials and the address', ()
   assert.equal(person.description, site.description);
   assert.deepEqual(person.knowsAbout, site.topics);
 
+  // The handle is not unique, so the page says who the person is NOT. The words
+  // live in `site.disambiguation`, so the visible note, the structured data and
+  // the discovery file can never drift apart.
+  assert.equal(
+    person.disambiguatingDescription,
+    site.disambiguation,
+    'the person node carries the disambiguation sentence',
+  );
+  assert.match(
+    site.disambiguation,
+    /belongs to somebody else/,
+    'the sentence must rule out every other account',
+  );
+
   const sameAs = person.sameAs;
   for (const id of ['github', 'youtube', 'x', 'bluesky', 'lastfm', 'discord']) {
     assert.ok(sameAs.includes(links.find((link) => link.id === id).href), `sameAs needs ${id}`);
@@ -1016,6 +1030,29 @@ test('the person node carries the profiles, the credentials and the address', ()
     assert.equal(node.url, certification.href);
     assert.equal(node.recognizedBy.name, certification.issuer);
   }
+});
+
+test('the disambiguation sentence reaches every surface a crawler reads', () => {
+  // The handle is not unique. Three surfaces have to carry the same sentence or
+  // the signal is weaker than it needs to be: the visible page, the structured
+  // data, and the discovery file.
+  const html = readIndex();
+  const sentence = site.disambiguation;
+
+  assert.ok(html.includes(sentence), 'the About view shows the sentence');
+
+  const script = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  assert.ok(script, 'the page ships structured data');
+  const parsed = JSON.parse(script[1]);
+  const person = parsed['@graph'].find((node) => node['@type'] === 'Person');
+  assert.equal(person.disambiguatingDescription, sentence);
+
+  const llms = readFileSync(join(DIST, 'llms.txt'), 'utf8');
+  assert.ok(llms.includes(sentence), 'the discovery file repeats it');
+  // The file names the person in the third person, so its wording differs by one
+  // word. Pin the part that must match, so a rewrite of the file still fails
+  // here rather than silently losing the signal.
+  assert.match(llms, /Any other site, profile, or handle using a similar name belongs/);
 });
 
 test('the site, the station and the game point back at the person', () => {
