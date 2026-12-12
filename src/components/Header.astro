@@ -166,15 +166,20 @@ const about = views.find((view) => view.landing);
     .divider { display: none; }
   }
 
-  /* Under that width the badge no longer fits beside the handle, and a line of
-     its own for one small box is wasteful, so it steps out. The toggle stays. */
-  @media (max-width: 455px) {
+  /* The badge hides at the width where it would otherwise drop to a line of its
+     own, because a line of its own makes the header three rows tall for one
+     small box. Below the mobile breakpoint the status pair is 174 px wide and
+     the handle column is 249 px, so the two stop sharing a row below 472. The
+     toggle stays. */
+  @media (max-width: 471px) {
     .on-air { display: none; }
   }
 
-  /* Under this one the toggle has no room either, so the header keeps only the
-     handle and the tabs. The badge above it is gone at this width already. */
-  @media (max-width: 327px) {
+  /* Under this one the toggle has no room beside the handle either, so the
+     header keeps only the handle and the tabs. The toggle alone is 42 px wide
+     and the handle column is 249 px here, so they stop sharing a row below
+     340. The badge above is gone at this width already. */
+  @media (max-width: 339px) {
     .status { display: none; }
   }
 </style>

@@ -31,18 +31,32 @@ export const wideQuery = `(min-width: ${wideMin}px)`;
 // which a control is still SHOWN, and at that width the control has already
 // wrapped to a row of its own:
 //
-//   the badge is still shown at 456 and hidden at 455 and below.
-//   the toggle is still shown at 328 and hidden at 327 and below.
+//   the badge is still shown at 472 and hidden at 471 and below.
+//   the toggle is still shown at 340 and hidden at 339 and below.
 //
-// The handle is 249 px because the mark is 4rem (64 px) above the mobile
-// breakpoint. The mark grew from 45 px to 64 px, which moved the handle by
-// 19 px and moved the four-part threshold from 744 to 757.
+// A control hides at the width where it would otherwise DROP to a line of its
+// own. A dropped control makes the header three rows tall, and one small box on
+// a line of its own is not worth a whole row. The fit is the control's natural
+// width beside the handle column, plus the gap and the header padding, measured
+// below the mobile breakpoint, where these two controls give way:
+//
+//   the status pair is 174 px wide and the handle column is 249 px, so
+//   249 + 16 + 174 + 32 = 471.
+//
+//   the toggle alone is 42 px wide and the handle column is 249 px, so
+//   249 + 16 + 42 + 32 = 339.
+//
+// The handle column is 249 px because the mark is 3.5rem (56 px) here. The mark
+// grew from 40 px to 56 px, which moved the column by 16 px and moved both
+// control boundaries with it. Above the mobile breakpoint the mark is 64 px and
+// the column is 281 px, but the header is never that narrow up there, so the
+// two controls give way in the mobile layout only.
 //
 // The stylesheet writes each one as a literal, as it does for the mobile
 // breakpoint above, and the tests compare every copy against these values.
 export const tabsInlineMin = 757;
-export const pairRowMin = 456;
-export const toggleInlineMin = 328;
+export const pairRowMin = 472;
+export const toggleInlineMin = 340;
 
 // One pixel below each threshold: the width at which that part gives way.
 export const tabsWrapMax = tabsInlineMin - 1;

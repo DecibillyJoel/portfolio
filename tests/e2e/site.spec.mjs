@@ -1581,6 +1581,41 @@ test('the header gives way one part at a time as the width falls', async ({ page
   }
 });
 
+test('the header never grows past two rows at any width', async ({ page }) => {
+  test.setTimeout(180_000);
+  await blockEmbed(page);
+  await page.goto('/#game');
+  await expect(panel(page, 'projects')).toBeVisible();
+
+  // A control that does not fit beside the handle wraps to a line of its own.
+  // That makes the header three rows tall, and a whole row for one small box
+  // looks broken. Every control must HIDE at the width where it would wrap, so
+  // the header is one row or two rows, never three.
+  //
+  // The heights a healthy header takes are 95 px (one row, wide), 77 px (one
+  // row below the mobile breakpoint, with the smaller mark) and 129 px (two
+  // rows). A wrapped control makes 177 px, so anything over 150 is a third row.
+  //
+  // Height is the signal, not a count of the children's tops. On a single row
+  // the children align to different baselines, so their tops differ even though
+  // they share the row.
+  //
+  // The walk is at every 1 px, because the fault this guards against is an
+  // off-by-one boundary. The media queries are viewport based, so the viewport
+  // itself must move. Viewport stepping is the slow part, so the timeout is
+  // raised and the wait is left out, since `setViewportSize` resolves once the
+  // resize has landed.
+  const offenders = [];
+  for (let width = 1280; width >= 320; width -= 1) {
+    await page.setViewportSize({ width, height: 800 });
+    const height = await page.evaluate(() =>
+      Math.round(document.querySelector('.site-header').getBoundingClientRect().height),
+    );
+    if (height > 150) offenders.push(`${width}px is ${height}px tall`);
+  }
+  expect(offenders, 'the header grew past two rows').toEqual([]);
+});
+
 test('the landing view marks the brand row link as current', async ({ page }) => {
   await blockEmbed(page);
   await page.goto('/');
