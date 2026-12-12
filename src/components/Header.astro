@@ -14,7 +14,7 @@ const about = views.find((view) => view.landing);
 ---
 <header class="site-header" data-rows data-slim={slim ? 'true' : undefined}>
   <div class="brand">
-    <img class="monogram" src="/monogram.webp" alt="" width="30" height="30" />
+    <img class="monogram" src="/monogram.webp" alt="" width="64" height="64" />
     <div class="brand-lockup">
       <h1 class="brand-name">@JoeOfSomeTrades</h1>
       {
@@ -59,9 +59,9 @@ const about = views.find((view) => view.landing);
   /* The handle starts level with the top of the portrait, and the About Me view
      sits under the handle rather than beside it in the tab list. */
   .brand { display: flex; align-items: flex-start; gap: 0.9375rem; }
-  .brand-lockup { display: flex; flex-direction: column; height: 2.8125rem; justify-content: space-between; }
+  .brand-lockup { display: flex; flex-direction: column; height: 4rem; justify-content: space-between; }
   .monogram {
-    width: 2.8125rem; height: 2.8125rem;
+    width: 4rem; height: 4rem;
     display: block;
     /* A frame around a picture, not text and not a control, so it wears the
        same colour as the handle beside it. */
@@ -98,7 +98,7 @@ const about = views.find((view) => view.landing);
   /* One hairline between the handle column and the tab list. */
   .divider {
     width: 1px;
-    height: 2.8125rem;
+    height: 4rem;
     flex: none;
     background: var(--border);
   }
@@ -150,18 +150,18 @@ const about = views.find((view) => view.landing);
     .brand { gap: 0.75rem; }
     /* The handle column spans the portrait, so the About Me line ends level with
        the bottom of the picture, not below it. */
-    .brand-lockup { height: 2.5rem; }
+    .brand-lockup { height: 3.5rem; }
     .brand-name { font-size: 1.125rem; }
     .brand-link { line-height: 1.1; }
-    .monogram { width: 2.5rem; height: 2.5rem; }
-    .divider { height: 2.5rem; }
+    .monogram { width: 3.5rem; height: 3.5rem; }
+    .divider { height: 3.5rem; }
   }
 
   /* The tabs give way first, once the handle, the tabs and the pair no longer fit
      on one row. They keep a row of their own below that. The hairline between
      the handle column and the tab list goes with them, since a hairline between
      two stacked rows reads as noise. */
-  @media (max-width: 743px) {
+  @media (max-width: 756px) {
     :global(.tab-bar) { order: 9; flex: 1 1 100%; }
     .divider { display: none; }
   }

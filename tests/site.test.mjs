@@ -419,8 +419,10 @@ test('the two marks resolve to square, single-pixel-art images', () => {
   assert.equal(webp.subarray(12, 16).toString('ascii'), 'VP8X');
   const width = 1 + (webp[24] | (webp[25] << 8) | (webp[26] << 16));
   const height = 1 + (webp[27] | (webp[28] << 8) | (webp[29] << 16));
-  assert.equal(width, 60, 'the header mark is 60 px wide');
-  assert.equal(height, 60, 'the header mark is 60 px tall');
+  // The file is twice the drawn size, so the mark stays sharp on a high
+  // density screen. The stylesheet draws it at 4rem, which is 64 px.
+  assert.equal(width, 128, 'the header mark is exported at 2x');
+  assert.equal(height, 128, 'the header mark is exported at 2x');
 });
 
 test('_headers ships the security headers and a report only CSP', () => {

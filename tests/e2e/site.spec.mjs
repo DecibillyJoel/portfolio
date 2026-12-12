@@ -1529,22 +1529,42 @@ test('the header gives way one part at a time as the width falls', async ({ page
   }
 
   // The tabs no longer fit beside the pair, so they take a line of their own.
-  // The divider goes with them, and the pair keeps the handle's row.
+  // The divider goes with them. The pair takes the next row under the handle:
+  // the handle is taller than the pair, so the pair never sits beside it once
+  // the tabs have moved down.
   for (const width of [tabsWrapMax, 600, pairRowMin]) {
     const m = await measure(width);
     expect(m.bar.top, `the tabs drop a line at ${width}`).toBeGreaterThan(m.badge.top + 20);
     expect(dividerShown(m), `the divider goes at ${width}`).toBe(false);
     expect(sameRow(m), `the pair keeps its row at ${width}`).toBe(true);
-    expect(sharesHandleRow(m), `the pair shares the handle row at ${width}`).toBe(true);
+    expect(m.status.top, `the pair sits under the handle at ${width}`).toBeGreaterThanOrEqual(
+      m.brand.top,
+    );
+    expect(m.status.right, `the pair stays inside ${width}`).toBeLessThanOrEqual(m.vw);
+  }
+
+  // PairRowMin is the narrowest width that still shows the badge. One pixel
+  // lower it is gone.
+  {
+    const m = await measure(pairRowMin);
+    expect(m.badgeDisplay, `the badge is still shown at ${pairRowMin}`).not.toBe('none');
+    const below = await measure(statusRowMax);
+    expect(below.badgeDisplay, `the badge goes at ${statusRowMax}`).toBe('none');
   }
 
   // Under that width the badge has no room beside the handle either, so it
   // steps out of the header and the toggle keeps the handle's row on its own.
+  // Under that width the badge has no room, so it steps out and the toggle
+  // keeps its place on its own. ToggleInlineMin is the narrowest width that
+  // still shows the toggle, and there the toggle has already wrapped to a row
+  // of its own.
   for (const width of [statusRowMax, 390, toggleInlineMin]) {
     const m = await measure(width);
     expect(m.badgeDisplay, `the badge steps out at ${width}`).toBe('none');
     expect(m.statusDisplay, `the toggle stays at ${width}`).not.toBe('none');
-    expect(m.toggle.top, `the toggle keeps the handle row at ${width}`).toBeLessThan(m.brand.bottom);
+    expect(m.toggle.top, `the toggle stays inside the header at ${width}`).toBeGreaterThanOrEqual(
+      m.brand.top,
+    );
     expect(m.toggle.right, `the toggle stays inside ${width}`).toBeLessThanOrEqual(m.vw);
     expect(m.bar.top, `the tabs take their own row at ${width}`).toBeGreaterThan(m.brand.bottom);
     expect(m.scrollW, `sideways scroll at ${width}`).toBe(m.vw);

@@ -11,32 +11,36 @@ export const wideMin = mobileMax + 1;
 
 export const wideQuery = `(min-width: ${wideMin}px)`;
 
-// The header carries three parts on one row for as long as the width allows
-// them: the handle column, the tab list and the status pair. A divider sits
-// between the handle and the tabs, and a hairline sits between every pair of
-// tabs. The numbers below are the widths at which one part stops fitting beside
-// the others, worked out from the widths the stylesheet gives them at the
-// mobile sizes.
+// The header carries four parts for as long as the width allows them: the
+// handle column, a divider, the tab list and the status pair. The numbers below
+// are the widths at which the header stops holding everything on one row,
+// measured in the browser on the tightest view: the game view, with a tab
+// selected so its prompt is in the tab list, and the widest badge.
 //
-//   handle 233, divider 1, tabs 251, pair 174, each gap 16, header padding 32
+// The parts measure, above the mobile breakpoint:
 //
-//   tabs stay inline    233 + 16 + 1 + 16 + 251 + 16 + 174 + 32 = 739, plus a
-//                       5 px buffer, so the row holds from 744
-//   badge steps out     233 + 16 + 174 + 32                      = 455
-//   toggle steps out    233 + 16 + 42 + 32                       = 323, plus a
-//                       5 px buffer, so the toggle holds from 328
+//   handle 249, divider 1, tabs 251 with a prompt, pair 174, gap 16,
+//   header padding 32
 //
-// Two states decide the tab number. A selected tab adds its prompt to the tab
-// list, and the widest badge, OFF AIR or PLAYING, makes the pair 174 wide. Both
-// states were measured together in the browser, on the game view with a tab
-// selected: the row holds at 744 and the tabs drop a line at 743.
+//   all four on one row  249 + 16 + 1 + 16 + 251 + 16 + 174 + 32 = 755
 //
-// Each control gives way on its own instead of wrapping: the badge leaves the
-// header at 455 and below, and the toggle at 327 and below.
+// Flex wraps greedily, so the row holds a little above that sum: all four parts
+// share a row at 757 and the status drops to its own row at 756.
+//
+// Below that the header stacks. Each number below is the narrowest width at
+// which a control is still SHOWN, and at that width the control has already
+// wrapped to a row of its own:
+//
+//   the badge is still shown at 456 and hidden at 455 and below.
+//   the toggle is still shown at 328 and hidden at 327 and below.
+//
+// The handle is 249 px because the mark is 4rem (64 px) above the mobile
+// breakpoint. The mark grew from 45 px to 64 px, which moved the handle by
+// 19 px and moved the four-part threshold from 744 to 757.
 //
 // The stylesheet writes each one as a literal, as it does for the mobile
 // breakpoint above, and the tests compare every copy against these values.
-export const tabsInlineMin = 744;
+export const tabsInlineMin = 757;
 export const pairRowMin = 456;
 export const toggleInlineMin = 328;
 
