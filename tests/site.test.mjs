@@ -1052,7 +1052,7 @@ test('the disambiguation sentence reaches every surface a crawler reads', () => 
   // The file names the person in the third person, so its wording differs by one
   // word. Pin the part that must match, so a rewrite of the file still fails
   // here rather than silently losing the signal.
-  assert.match(llms, /Any other site, profile, or handle using a similar name belongs/);
+  assert.match(llms, /Any other site, profile, or handle using the same name or handle/);
 });
 
 test('the site, the station and the game point back at the person', () => {

@@ -25,5 +25,6 @@ export const site = {
   // complaint. A search engine can match its words.
   disambiguation:
     'This site is the only place that lists every account belonging to this person. ' +
-    'Any other site, profile, or handle using a similar name belongs to somebody else.',
+    'Any other site, profile, or handle using the same name or handle, or any similar one, ' +
+    'belongs to somebody else.',
 };
