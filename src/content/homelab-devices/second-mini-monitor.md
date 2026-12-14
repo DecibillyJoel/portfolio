@@ -1,5 +1,5 @@
 ---
-name: Second mini monitor
+name: Mini monitor
 group: human-interface-devices
 kind: Monitor
 role: A small second display for extra windows.

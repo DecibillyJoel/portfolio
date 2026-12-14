@@ -62,9 +62,9 @@ test('a device level reports its wires', async ({ page }) => {
 });
 
 test('a device with nothing attached says its name alone', async ({ page }) => {
-  await page.goto('/#homelab/HumanInterfaceDevices/SecondMiniMonitor');
+  await page.goto('/#homelab/HumanInterfaceDevices/MiniMonitor');
 
-  await expect(status(page)).toHaveText('Second mini monitor.');
+  await expect(status(page)).toHaveText('Mini monitor.');
 });
 
 test('a wire opened directly links both of its endpoints', async ({ page }) => {
