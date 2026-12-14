@@ -2,12 +2,15 @@
 name: External storage
 group: system-interface-devices
 kind: Flash drive
-role: A removable drive that holds operating system images and can boot a machine.
+role: A boot drive that holds operating system images.
+model: SanDisk Ultra USB 3.0 256 GB
+link: https://www.sandisk.com/products/usb-flash-drives/sandisk-ultra-usb-3-0
 specs:
-  - 231 GiB
+  - 256 GB
+  - USB Type-A, USB 3.0
+  - Up to 130 MB/s sequential read
   - Ventoy on a 32 MB EFI partition
-  - An exFAT data partition of 231.1 GiB
-  - Plugs into the Wbacon 7-in-1 enclosure
+  - An exFAT data partition
 order: 70
 ---
 

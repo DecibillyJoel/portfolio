@@ -4,6 +4,7 @@ group: system-interface-devices
 kind: Optical drive
 role: Reads and writes optical discs, and holds a card reader and a USB hub in the same case.
 model: Wbacon 7-in-1
+link: https://www.amazon.com/dp/B0D17N22DP
 specs:
   - A slim 9 mm SATA Super Multi writer inside, model HL-DT-ST DVDRAM GUE1N
   - Writes DVD+R, DVD-R, DVD+RW, DVD-RW, DVD-RAM, CD-R, CD-RW and M-DISC
@@ -13,6 +14,5 @@ specs:
 order: 60
 ---
 
-The case holds three things, so the mini PC sees the drive, the card reader and
-the hub as separate devices, while one cable carries all of them. That cable is
-USB-A rather than USB-C.
+The case holds three things. One USB-A cable carries the drive, the card reader
+and the hub, and the mini PC sees each of them on its own.

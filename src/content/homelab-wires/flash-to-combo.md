@@ -10,4 +10,4 @@ carries: USB 2.0
 order: 55
 ---
 
-The drive sits in a port of the Wbacon 7-in-1 enclosure rather than in the computer.
+The drive sits in a port of the Wbacon 7-in-1 enclosure.

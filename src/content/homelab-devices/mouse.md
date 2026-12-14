@@ -14,6 +14,5 @@ specs:
 order: 60
 ---
 
-The mouse is wireless, and its receiver sits in the pass-through port of the
-keyboard rather than in the computer. A separate cable runs from the mouse to
-the USB hub for charging.
+The mouse is wireless. Its receiver sits in the pass-through port of the
+keyboard, and a separate cable runs from the mouse to the USB hub for charging.

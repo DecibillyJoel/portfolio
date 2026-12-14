@@ -15,7 +15,6 @@ weight: 2
 order: 20
 ---
 
-The card sits in the DEG1 dock, outside the case of the mini PC. The dock
-carries four PCIe lanes to the mini PC over one OCuLink cable, so the card
-trains at x4 rather than at x16. One display is connected, to the second
-DisplayPort.
+The card sits in the DEG1 dock, outside the case of the mini PC. One OCuLink
+cable carries four PCIe lanes to the mini PC, so the card runs at x4 of its
+sixteen lanes. One display is connected, to the second DisplayPort.
