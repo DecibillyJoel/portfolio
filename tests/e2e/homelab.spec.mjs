@@ -61,10 +61,13 @@ test('a device level reports its wires', async ({ page }) => {
   await expect(status(page)).toHaveText('UM890 Pro, 6 connections.');
 });
 
-test('a device with nothing attached says its name alone', async ({ page }) => {
+test('a device with one connection says its name and that count', async ({ page }) => {
+  // Every device now carries at least one connection, so the empty case the
+  // loader still handles cannot be reached from a real record. This asserts the
+  // smallest real level instead: one connection.
   await page.goto('/#homelab/HumanInterfaceDevices/MiniMonitor');
 
-  await expect(status(page)).toHaveText('Mini monitor.');
+  await expect(status(page)).toHaveText('Mini monitor, 1 connection.');
 });
 
 test('a wire opened directly links both of its endpoints', async ({ page }) => {
