@@ -78,15 +78,37 @@ test('a wire opened directly links both of its endpoints', async ({ page }) => {
   await expect(detail.locator('a[href="#homelab/SystemInterfaceDevices/DEG1"]')).toBeVisible();
   await expect(status(page)).toHaveText('Oculink cable, 2 endpoints.');
 
-  // Both ends are on screen, so the drawing holds the run that reaches the
-  // other tile. The adapter draws every segment of the level as its own path,
-  // so the run is read by its class and not by the count of every path.
+  // Both ends are on screen, so the drawing holds the run that reaches the other
+  // tile. The adapter draws every segment of the level as its own path, so the
+  // run is read by its class and not by the count of every path. The run is
+  // found by the ground it covers, not by a length, so a shorter route still
+  // passes and only a run that stops short fails.
   const run = page.locator('[data-homelab-wires] path.wire');
   expect(await run.count()).toBeGreaterThan(1);
-  const longest = await run.evaluateAll((paths) =>
-    Math.max(...paths.map((path) => path.getTotalLength())),
+  const spans = await page.evaluate(() => {
+    const wires = document.querySelector('[data-homelab-wires]');
+    const paths = [...wires.querySelectorAll('path.wire')].map((path) => {
+      const box = path.getBBox();
+      return { left: box.x, right: box.x + box.width };
+    });
+    const level = document.querySelector('[data-homelab-level]:not([hidden])');
+    const tiles = [...level.querySelectorAll('[data-node-id]')]
+      .map((tile) => {
+        const box = tile.getBoundingClientRect();
+        return { id: tile.dataset.nodeId, left: box.left, right: box.right };
+      })
+      .sort((a, b) => a.left - b.left);
+    return { paths, tiles };
+  });
+  // The left tile owns the box and the right tile is the peer. A path that
+  // reaches the peer starts inside the owner's column and ends at or past the
+  // peer's left edge.
+  const owner = spans.tiles[0];
+  const peer = spans.tiles[spans.tiles.length - 1];
+  const reaches = spans.paths.some(
+    (path) => path.left <= owner.right && path.right >= peer.left,
   );
-  expect(longest, 'the run reaches across the figure').toBeGreaterThan(600);
+  expect(reaches, `a run leaves ${owner.id} and reaches ${peer.id}`).toBe(true);
 });
 
 test('a wire links to the device at its other end, in another group', async ({ page }) => {

@@ -188,8 +188,11 @@ test('an entry ends in an arrow on its box, and an off-level exit in an arrow at
   const inArrow = out.arrows.filter((arrow) => arrow.part === 'arrow-in');
 
   assert.ok(inArrow.length >= 1);
-  assert.equal(inArrow[0].tip.x, box.x);
-  assert.equal(inArrow[0].dir, 'right');
+  // Every column here holds one box, so every entry comes straight down into the
+  // top centre of its box.
+  assert.equal(inArrow[0].dir, 'down');
+  assert.equal(inArrow[0].tip.x, box.x + Math.round(box.width / 2));
+  assert.equal(inArrow[0].tip.y, box.y);
   assert.equal(inArrow[0].length, LAYOUT.arrowIn);
   for (const arrow of out.arrows.filter((one) => one.part === 'arrow-out' && one.dir !== 'up')) {
     assert.equal(arrow.tip.x, arrow.dir === 'left' ? LAYOUT.edge : 1208 - LAYOUT.edge);
@@ -210,20 +213,26 @@ test('an entry ends in an arrow on its box, and an off-level exit in an arrow at
 });
 
 test('a half-pixel column mid breaks to the even pixel, the way python round() does', () => {
-  // The mouse column at width 1615: x + width / 2 = 1254 + 345 / 2 = 1426.5.
-  // Python round() takes the even pixel 1426, so the split boundary is 1418.
-  // Math.round() would take 1427 and move the boundary one pixel right.
-  const wide = layoutLevel(level(CROSSING, CROSSING_WIRES), { width: 1615 });
-  const mouseBox = wide.boxes.find((box) => box.id === 'mouse-to-keyboard');
+  // The hub column at width 1280: 16 + 881 / 2 = 456.5. Python round() takes the
+  // even pixel 456, so the split boundary is 456 - 19 = 437. Math.round() would
+  // take 457 and put the boundary at 438.
+  const out = layoutLevel(level(SPLIT, SPLIT_WIRES), { width: 1280 });
+  const tile = out.tiles.find((one) => one.id === 'hub');
+  const leftBox = out.boxes.find((box) => box.id === 'w-right');
 
-  assert.equal(mouseBox.x + mouseBox.width, 1418, 'the mouse column half boundary');
+  assert.equal(tile.x + tile.width / 2, 456.5, 'the column mid really is a half pixel');
+  assert.equal(leftBox.x + leftBox.width, 437, 'the left half ends at the even pixel');
+});
 
-  // The um890-pro column at width 1207: 16 + 617 / 2 = 324.5, so its split
-  // boundary takes the even pixel 324.
-  const narrow = layoutLevel(level(CROSSING, CROSSING_WIRES), { width: 1207 });
-  const micBox = narrow.boxes.find((box) => box.id === 'mic-to-pc');
-
-  assert.equal(micBox.x + micBox.width, 316, 'the um890-pro column half boundary');
+test('a wide gutter can push a narrow half under the split minimum', () => {
+  // The gutter is 38, so each half needs 19 px of it. At width 520 the hub column
+  // has too little left of each half, so it stops splitting and both of its
+  // boxes take the whole inner width.
+  const out = layoutLevel(level(SPLIT, SPLIT_WIRES), { width: 520 });
+  for (const box of out.boxes) {
+    assert.equal(box.x, 39, `${box.id} starts at the inner left edge`);
+    assert.equal(box.x + box.width, 304, `${box.id} ends at the inner right edge`);
+  }
 });
 
 test('two exit stubs in one column never fuse across the lane gap', () => {
@@ -253,7 +262,7 @@ test('every box edge is a whole pixel', () => {
   }
 });
 
-test('a single word wider than its box keeps its line and pays for its entry', () => {
+test('a single word wider than its box keeps its line, and a lone box enters from above', () => {
   const wires = [
     wire('wide', 'Supercalifragilisticexpialidocious', 'Cable', 'monitor',
       'keyboard', 'Monitor', 'Keyboard', 10, 10),
@@ -265,7 +274,138 @@ test('a single word wider than its box keeps its line and pays for its entry', (
   const inArrow = out.arrows.find((arrow) => arrow.part === 'arrow-in' && arrow.wire === 'wide');
 
   assert.deepEqual(box.lines, ['Supercalifragilisticexpialidocious', 'Cable']);
-  assert.equal(inArrow.tip.x, box.x, 'the arrow lands on the left edge of the box');
-  assert.equal(tap.x2, box.x - LAYOUT.arrowIn, 'the tap stops where the arrow starts');
-  assert.equal(tap.x1, port.x1, 'the tap leaves the port line');
+  assert.equal(tap, undefined, 'a lone box takes no side tap');
+  assert.equal(inArrow.dir, 'down', 'the arrow points down into the box');
+  assert.equal(inArrow.tip.x, box.x + Math.round(box.width / 2), 'it lands on the top centre');
+  assert.equal(inArrow.tip.y, box.y, 'it lands on the top edge');
+  assert.equal(port.x1, inArrow.tip.x, 'the port line runs down the same column');
+});
+
+// One device with one connection to a peer on another level. The column is wide
+// enough to split, so the box must not cross its own column to reach the wrong
+// side of the figure.
+const LONE = [node('mini-monitor', 'Mini monitor', 1)];
+const LONE_WIRE_RIGHT = [
+  wire('hdmi', 'Mini HDMI cable', 'Cable', 'mini-monitor', 'graphics-card',
+    'Mini monitor', 'Graphics card', 10, 30),
+];
+const LONE_WIRE_LEFT = [
+  wire('hdmi', 'Mini HDMI cable', 'Cable', 'mini-monitor', 'graphics-card',
+    'Mini monitor', 'Graphics card', 30, 10),
+];
+
+// One column that holds two boxes, one leaving each way, so it can split. The
+// heavy hub owns both connections.
+const SPLIT = [node('hub', 'Hub', 3), node('side', 'Side', 1)];
+const SPLIT_WIRES = [
+  wire('w-left', 'Cable left', 'Cable', 'hub', 'far-a', 'Hub', 'Far A', 10, 30),
+  wire('w-right', 'Cable right', 'Cable', 'hub', 'far-b', 'Hub', 'Far B', 30, 10),
+];
+
+// Every horizontal segment this connection draws.
+const horizontals = (out, id) => out.parts.filter(
+  (part) => part.wire === id && part.part === 'wire' && part.y1 === part.y2,
+);
+
+test('an exit never crosses its own box to reach the far side', () => {
+  for (const [label, wires] of [['right', LONE_WIRE_RIGHT], ['left', LONE_WIRE_LEFT]]) {
+    const out = layoutLevel(level(LONE, wires), { width: 1226 });
+    const box = out.boxes[0];
+    const left = box.x;
+    const right = box.x + box.width;
+
+    for (const part of horizontals(out, 'hdmi')) {
+      const lo = Math.min(part.x1, part.x2);
+      const hi = Math.max(part.x1, part.x2);
+      // The travel inside the box is the overlap of the segment with the box
+      // span. A segment that reaches the far side of its own box crosses it.
+      const inside = Math.min(hi, right) - Math.max(lo, left);
+      assert.ok(
+        inside < box.width / 2,
+        `${label}: a segment crosses ${Math.round(inside)} px of its own `
+        + `${Math.round(box.width)} px box`,
+      );
+    }
+  }
+});
+
+test('a box keeps its entry line and its port, whichever half it sits in', () => {
+  const out = layoutLevel(level(SPLIT, SPLIT_WIRES), { width: 1280 });
+  const halves = ['w-right', 'w-left'];
+
+  for (const id of halves) {
+    const label = id;
+    const box = out.boxes.find((one) => one.id === id);
+    const tap = out.parts.find((part) => part.part === 'tap' && part.wire === id);
+    const port = out.parts.find((part) => part.part === 'port' && part.wire === id);
+    const arrow = out.arrows.find((a) => a.part === 'arrow-in' && a.wire === id);
+
+    assert.ok(tap, `${label}: the box lost its entry tap`);
+    assert.equal(arrow.tip.x, box.x, `${label}: the arrow must land on the box`);
+    assert.equal(tap.x2, box.x - LAYOUT.arrowIn, `${label}: the tap must stop at the arrow`);
+    assert.equal(tap.x1, port.x1, `${label}: the tap must leave the port line`);
+    // The port line must not run through the box it feeds.
+    assert.ok(
+      port.x1 <= box.x || port.x1 >= box.x + box.width,
+      `${label}: the port line runs through its own box`,
+    );
+  }
+});
+
+test('a lone box is centred under its tile and enters from the top centre', () => {
+  for (const [label, wires] of [['right', LONE_WIRE_RIGHT], ['left', LONE_WIRE_LEFT]]) {
+    const out = layoutLevel(level(LONE, wires), { width: 1226 });
+    const tile = out.tiles[0];
+    const box = out.boxes[0];
+    const arrow = out.arrows.find((one) => one.part === 'arrow-in');
+    const tap = out.parts.find((one) => one.part === 'tap');
+
+    // One box has no lane to share, so it must not be squeezed into a half.
+    assert.equal(
+      box.x + box.width / 2,
+      tile.x + tile.width / 2,
+      `${label}: the box is not centred under its tile`,
+    );
+    assert.equal(tap, undefined, `${label}: a lone box must not take a side tap`);
+    assert.equal(arrow.dir, 'down', `${label}: the entry must point down`);
+    assert.equal(
+      arrow.tip.x,
+      box.x + box.width / 2,
+      `${label}: the entry must land on the box centre`,
+    );
+    assert.equal(arrow.tip.y, box.y, `${label}: the entry must land on the top edge`);
+  }
+});
+
+// How many times a vertical drop passes through a run that sits in a shallower
+// corridor. Every one of those is a visible wire crossing.
+const crossings = (out) => {
+  const runs = out.parts.filter((part) => part.part === 'wire');
+  const verticals = runs.filter((one) => one.x1 === one.x2 && one.y1 !== one.y2);
+  const horizontals = runs.filter((one) => one.y1 === one.y2 && one.x1 !== one.x2);
+  let total = 0;
+  for (const down of verticals) {
+    const ylo = Math.min(down.y1, down.y2);
+    const yhi = Math.max(down.y1, down.y2);
+    for (const across of horizontals) {
+      const xlo = Math.min(across.x1, across.x2);
+      const xhi = Math.max(across.x1, across.x2);
+      if (down.x1 > xlo + 0.5 && down.x1 < xhi - 0.5
+        && across.y1 > ylo + 0.5 && across.y1 < yhi - 0.5) total += 1;
+    }
+  }
+  return total;
+};
+
+test('the corridor order keeps the crossings down without adding a corridor', () => {
+  // The packer tries several orders and keeps the one with the fewest corridors,
+  // then the fewest crossings. A corridor costs height, so the count below must
+  // not grow, and the crossings are pinned so a worse order cannot slip in.
+  const crossing = layoutLevel(level(CROSSING, CROSSING_WIRES), { width: 1208 });
+  assert.equal(crossing.corridors, 1, 'the fixtures share one corridor');
+  assert.equal(crossings(crossing), 2, 'the crossings of the crossing fixture');
+
+  const split = layoutLevel(level(SPLIT, SPLIT_WIRES), { width: 1280 });
+  assert.equal(split.corridors, 1, 'the split fixture shares one corridor');
+  assert.equal(crossings(split), 0, 'the split fixture draws no crossing');
 });

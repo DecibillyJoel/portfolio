@@ -14,7 +14,13 @@ export const LAYOUT = Object.freeze({
   clear: 12,
   minWidth: 96,
   minHalf: 140,
-  gutter: 16,
+  // The gutter between the two halves of a split column. It holds the right
+  // half's bus and the entry tap that leaves it, plus the arrow that ends the
+  // tap. Each side of the gutter gives `arrowIn` to the arrow and the rest to
+  // the tap, so the left half's 11 px of tap is the target. That makes each side
+  // `arrowIn + clear - 1` = 19 px, and the gutter twice that. It is even, so
+  // `mid ± gutter / 2` stays on whole pixels.
+  gutter: 38,
   top: 12,
   tileHeight: 56,
   lineHeight: 16,
@@ -122,10 +128,17 @@ function columns(nodes, boxCount, departLeft, departRight, arrivalLeft, arrivalR
     const b = depR + (arrivalRight.get(id) || 0);
     const ls = LAYOUT.bus + LAYOUT.channel * a + LAYOUT.clear;
     const rs = LAYOUT.bus + LAYOUT.channel * b + LAYOUT.clear;
-    const il = x0 + ls;
-    const ir = x0 + s - rs;
+    // A column that holds one box has nothing to share a lane with, so it never
+    // splits, and its box is centred under its tile. Both sides reserve the
+    // larger of the two gaps, which puts the box centre on the tile centre
+    // instead of a few pixels to one side.
+    const lone = (boxCount.get(id) || 0) === 1;
+    const pad = lone ? Math.max(ls, rs) : 0;
+    const il = x0 + (lone ? pad : ls);
+    const ir = x0 + s - (lone ? pad : rs);
     const mid = roundPixel(x0 + s / 2);
-    const split = (mid - LAYOUT.gutter / 2 - il) >= LAYOUT.minHalf
+    const split = !lone
+      && (mid - LAYOUT.gutter / 2 - il) >= LAYOUT.minHalf
       && (ir - (mid + LAYOUT.gutter / 2)) >= LAYOUT.minHalf;
     cols.set(id, {
       x: x0,
@@ -138,6 +151,7 @@ function columns(nodes, boxCount, departLeft, departRight, arrivalLeft, arrivalR
       ir,
       mid,
       split,
+      lone,
       hl0: il,
       hl1: mid - LAYOUT.gutter / 2,
       hr0: mid + LAYOUT.gutter / 2,
@@ -268,6 +282,10 @@ export function layoutLevel(level, frame) {
   // stack, and each line leaves by the side it travels toward.
   const perOwner = new Map();
   const perDirection = new Map();
+  // Each half of a split column counts its own lanes. A box takes the half it
+  // travels toward, so the two halves fill from different directions and one
+  // shared counter would collide two boxes on one lane.
+  const perHalf = new Map();
   for (const job of jobs) {
     const c = cols.get(job.owner);
     const i = perOwner.get(job.owner) || 0;
@@ -275,10 +293,15 @@ export function layoutLevel(level, frame) {
     let lo;
     let hi;
     if (c.split) {
-      job.half = i % 2 === 0 ? 'l' : 'r';
-      job.lane = Math.floor(i / 2);
+      // The half follows the direction, never the position in the list. A box
+      // that travelled left from the right half would cross its own column to
+      // reach the near side.
+      job.half = job.left ? 'l' : 'r';
+      const key = `${job.owner}\0${job.half}`;
+      perHalf.set(key, (perHalf.get(key) || 0) + 1);
+      job.lane = perHalf.get(key) - 1;
       job.dy = job.half === 'r' ? 0.5 : 0;
-      job.chan = (job.half === 'l' ? c.channelsLeft : c.channelsRight)[Math.floor(i / 2)];
+      job.chan = (job.half === 'l' ? c.channelsLeft : c.channelsRight)[job.lane];
       lo = job.half === 'l' ? c.hl0 : c.hr0;
       hi = job.half === 'l' ? c.hl1 : c.hr1;
     } else {
@@ -291,10 +314,15 @@ export function layoutLevel(level, frame) {
       lo = c.il;
       hi = c.ir;
     }
-    job.bus = job.half === 'r' ? c.busMid : c.busLeft;
     job.x0 = lo;
     job.x1 = hi;
     job.width = hi - lo;
+    // A lone box enters from the top centre, straight down from its tile. Any
+    // other box enters at its left edge, from the side.
+    job.centre = c.lone;
+    job.bus = job.centre
+      ? roundPixel((lo + hi) / 2)
+      : (job.half === 'r' ? c.busMid : c.busLeft);
   }
 
   // A box label reads the kind alone when its peer is a column on this level,
@@ -341,17 +369,55 @@ export function layoutLevel(level, frame) {
     job.span = [Math.min(job.chan, job.target), Math.max(job.chan, job.target)];
   }
 
-  // The corridor packing. Widest run first, each takes the smallest corridor
-  // whose spans do not overlap its own, so two runs that do not overlap in x
-  // share one thin band.
-  const occupied = [];
-  for (const job of [...jobs].sort((a, b) => (b.span[1] - b.span[0]) - (a.span[1] - a.span[0]))) {
-    let corridor = 0;
-    while ((occupied[corridor] || []).some((span) => spansOverlap(job.span, span))) corridor += 1;
-    (occupied[corridor] || (occupied[corridor] = [])).push(job.span);
-    job.runY = run0 + corridor * LAYOUT.corridorGap;
+  // The corridor packing. Each run takes the smallest corridor whose spans do
+  // not overlap its own, so two runs that do not overlap in x share one thin
+  // band. The order of placement changes how many runs a vertical drop has to
+  // pass through, so try the cheap orders and keep the best one: fewest
+  // corridors first, because a corridor costs height, and then fewest crossings.
+  const width_ = (job) => job.span[1] - job.span[0];
+  const packIn = (order) => {
+    const occupied = [];
+    const corridorOf = new Map();
+    for (const job of order) {
+      let corridor = 0;
+      while ((occupied[corridor] || []).some((span) => spansOverlap(job.span, span))) corridor += 1;
+      (occupied[corridor] || (occupied[corridor] = [])).push(job.span);
+      corridorOf.set(job.id, corridor);
+    }
+    return { count: occupied.length, occupied, corridorOf };
+  };
+  // A run crosses one below it when its own vertical drop, or its arrival riser,
+  // passes through that run's span.
+  const crossingsOf = ({ occupied, corridorOf }) => {
+    const inside = (span, x) => x > span[0] + 0.5 && x < span[1] - 0.5;
+    let total = 0;
+    for (const job of jobs) {
+      for (let c = 0; c < corridorOf.get(job.id); c += 1) {
+        for (const span of occupied[c] || []) {
+          if (inside(span, job.chan)) total += 1;
+          if (job.onPeer && inside(span, job.target)) total += 1;
+        }
+      }
+    }
+    return total;
+  };
+  const orders = [
+    [...jobs].sort((a, b) => width_(b) - width_(a)),
+    [...jobs].sort((a, b) => width_(a) - width_(b)),
+    [...jobs].sort((a, b) => a.chan - b.chan),
+    [...jobs].sort((a, b) => b.chan - a.chan),
+  ];
+  let best = null;
+  for (const order of orders) {
+    const packed = packIn(order);
+    const crossings = crossingsOf(packed);
+    const better = best === null
+      || packed.count < best.count
+      || (packed.count === best.count && crossings < best.crossings);
+    if (better) best = { count: packed.count, corridorOf: packed.corridorOf, crossings };
   }
-  const corridors = occupied.length;
+  for (const job of jobs) job.runY = run0 + best.corridorOf.get(job.id) * LAYOUT.corridorGap;
+  const corridors = best.count;
   const height = (corridors ? run0 + (corridors - 1) * LAYOUT.corridorGap : run0) + 36;
 
   const tiles = nodes.map((node) => {
@@ -383,7 +449,9 @@ export function layoutLevel(level, frame) {
   for (const job of jobs) {
     const top = job.top;
     const tapEnd = job.x0 - LAYOUT.arrowIn;
-    if (tapEnd - job.bus > 0.5) {
+    // A lone box takes its entry from above, so it draws no side tap. The port
+    // line itself carries the connection down to the box.
+    if (!job.centre && tapEnd - job.bus > 0.5) {
       drawn.push({
         wire: job.id, part: 'tap', x1: job.bus, y1: top + LAYOUT.tapLift, x2: tapEnd, y2: top + LAYOUT.tapLift,
       });
@@ -398,17 +466,29 @@ export function layoutLevel(level, frame) {
     }
   }
   for (const job of jobs) {
-    drawn.push({ wire: job.id, part: 'port', x1: job.bus, y1: tileFloor, x2: job.bus, y2: job.top + LAYOUT.tapLift });
+    drawn.push({
+      wire: job.id,
+      part: 'port',
+      x1: job.bus,
+      y1: tileFloor,
+      x2: job.bus,
+      y2: job.centre ? job.top : job.top + LAYOUT.tapLift,
+    });
   }
 
-  // An entry always points into the left edge of its box. An exit that leaves
+  // A box that sits alone in its column takes its entry straight down into the
+  // top centre. Every other box takes it at its left edge. An exit that leaves
   // the level points at the nearer page edge, and one that arrives on the level
   // points up into the peer's tile.
   const arrows = [];
   for (const job of jobs) {
-    arrows.push({
-      wire: job.id, part: 'arrow-in', tip: { x: job.x0, y: job.top + LAYOUT.tapLift }, dir: 'right', length: LAYOUT.arrowIn,
-    });
+    arrows.push(job.centre
+      ? {
+        wire: job.id, part: 'arrow-in', tip: { x: job.bus, y: job.top }, dir: 'down', length: LAYOUT.arrowIn,
+      }
+      : {
+        wire: job.id, part: 'arrow-in', tip: { x: job.x0, y: job.top + LAYOUT.tapLift }, dir: 'right', length: LAYOUT.arrowIn,
+      });
     arrows.push(job.onPeer
       ? { wire: job.id, part: 'arrow-out', tip: { x: job.target, y: tileFloor }, dir: 'up', length: LAYOUT.arrowOut }
       : { wire: job.id, part: 'arrow-out', tip: { x: job.target, y: job.runY }, dir: job.left ? 'left' : 'right', length: LAYOUT.arrowOut });

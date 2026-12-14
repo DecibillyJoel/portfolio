@@ -93,6 +93,9 @@ function arrowPath(arrow, left, top) {
   if (dir === 'left') {
     return `M ${x + length} ${y - half} L ${x} ${y} L ${x + length} ${y + half} Z`;
   }
+  if (dir === 'down') {
+    return `M ${x - half} ${y - length} L ${x} ${y} L ${x + half} ${y - length} Z`;
+  }
   return `M ${x - half} ${y + length} L ${x} ${y} L ${x + half} ${y + length} Z`;
 }
 
