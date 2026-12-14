@@ -11,4 +11,5 @@ order: 20
 ---
 
 One cable supplies power to the interface and carries all of its audio channels
-at the same time.
+at the same time. A USB-A to USB-C adapter dongle joins it to the mini PC, so
+the interface end is USB-B and the computer end is USB-A.

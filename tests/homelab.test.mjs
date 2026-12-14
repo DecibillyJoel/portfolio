@@ -157,20 +157,20 @@ test('every level carries the address and the trail of its record', () => {
 
   const wire = t.levels.find((l) => l.id === 'monitor-to-graphics-card');
   assert.equal(wire.kind, 'wire');
-  assert.equal(wire.segment, 'DisplayPortCable');
+  assert.equal(wire.segment, 'USB-CToDisplayPortCable');
   assert.deepEqual(wire.hashes, [
-    'homelab/HumanInterfaceDevices/DisplayPortCable',
-    'homelab/SystemComponents/DisplayPortCable',
+    'homelab/HumanInterfaceDevices/USB-CToDisplayPortCable',
+    'homelab/SystemComponents/USB-CToDisplayPortCable',
   ]);
   // One connection, two addresses, so the group step differs and the level
   // still reads as one page.
   assert.equal(
-    wire.trailFor['homelab/HumanInterfaceDevices/DisplayPortCable'],
-    'Projects|projects|Homelab|homelab|Human interface devices|homelab/HumanInterfaceDevices|DisplayPort cable|',
+    wire.trailFor['homelab/HumanInterfaceDevices/USB-CToDisplayPortCable'],
+    'Projects|projects|Homelab|homelab|Human interface devices|homelab/HumanInterfaceDevices|USB-C to DisplayPort cable|',
   );
   assert.equal(
-    wire.trailFor['homelab/SystemComponents/DisplayPortCable'],
-    'Projects|projects|Homelab|homelab|System components|homelab/SystemComponents|DisplayPort cable|',
+    wire.trailFor['homelab/SystemComponents/USB-CToDisplayPortCable'],
+    'Projects|projects|Homelab|homelab|System components|homelab/SystemComponents|USB-C to DisplayPort cable|',
   );
   assert.notEqual(wire.trailFor[wire.hashes[0]], wire.trailFor[wire.hashes[1]]);
 });

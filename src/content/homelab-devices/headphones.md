@@ -3,9 +3,13 @@ name: Headphones
 group: human-interface-devices
 kind: Headphones
 role: Headphones driven by the audio interface.
-specs: []
+model: HiFiMan Arya Stealth
+specs:
+  - Open back planar magnetic
+  - Driven from a headphone output of the Babyface Pro FS
+  - Analogue, so no scan can see it
 order: 40
 ---
 
-The headphones take their audio from a headphone output of the Babyface Pro FS.
-An analogue pair gives a scan nothing to read, so the model is not recorded yet.
+An analogue pair gives a scan nothing to read. They take their audio from a
+headphone output of the Babyface Pro FS.

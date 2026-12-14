@@ -237,14 +237,27 @@ test('at 1280 x 720 the tiles take the panel width and stay inside it', async ({
   // tall as the whole drawing, because the connection boxes and the corridors
   // live in that space. A figure that measured its own text would stack the
   // tiles into a tall column of near empty boxes instead.
+  //
+  // The height comes from the records, so this checks that the list and the
+  // declared figure height agree, and that the height is a real drawing height
+  // rather than one row of tiles. Pinning the number here would just break
+  // again the next time a record changes.
   const strip = await shown(page)
     .locator('[data-homelab-nodes]')
     .evaluate((list) => ({
       height: Math.round(list.getBoundingClientRect().height),
-      figureHeight: list.style.getPropertyValue('--figure-height'),
+      figureHeight: parseInt(list.style.getPropertyValue('--figure-height'), 10),
+      tileHeight: Math.round(
+        list.querySelector('[data-node-id]').getBoundingClientRect().height,
+      ),
     }));
-  expect(strip.figureHeight, 'the list takes the height the module returned').toBe('558px');
-  expect(strip.height, 'the list is as tall as the drawing').toBe(558);
+  expect(strip.figureHeight, 'the list takes the height the module returned').toBeGreaterThan(0);
+  expect(strip.height, 'the list is as tall as the drawing').toBe(strip.figureHeight);
+  // The drawing is taller than its row of tiles, because the connection boxes
+  // and the corridors sit under them. This level carries twelve connections.
+  expect(strip.figureHeight, 'the drawing is taller than its tiles').toBeGreaterThan(
+    strip.tileHeight * 2,
+  );
   const tops = await shown(page)
     .locator('[data-node-id]')
     .evaluateAll((items) => [...new Set(items.map((item) => item.style.getPropertyValue('--tile-y')))]);

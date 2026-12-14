@@ -7,7 +7,7 @@ specs:
   - 231 GiB
   - Ventoy on a 32 MB EFI partition
   - An exFAT data partition of 231.1 GiB
-  - Plugs into the CD drive
+  - Plugs into the Wbacon 7-in-1 enclosure
 order: 70
 ---
 
