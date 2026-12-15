@@ -14,7 +14,7 @@ const ROUTES = [
   { hash: '#homelab', panel: 'projects' },
   { hash: '#homelab/HumanInterfaceDevices', panel: 'projects' },
   { hash: '#homelab/SystemInterfaceDevices/BabyfaceProFS', panel: 'projects' },
-  { hash: '#homelab/SystemInterfaceDevices/OculinkCable', panel: 'projects' },
+  { hash: '#homelab/SystemInterfaceDevices/OCuLinkCable', panel: 'projects' },
   // An unknown hash shows the 404 view inside the same document.
   { hash: '#thisdoesntexist', panel: 'not-found' },
 ];

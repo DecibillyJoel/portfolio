@@ -18,5 +18,4 @@ order: 30
 ---
 
 The Babyface Pro FS sends the mix here on an optical cable, and the speakers
-take the analogue result. The case is small and the whole unit runs from the
-USB-C cable alone.
+take the analogue result. The unit runs from the USB-C cable alone.

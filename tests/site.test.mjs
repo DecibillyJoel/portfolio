@@ -708,8 +708,8 @@ test('every connection names its kind in words', () => {
 
   // A row names its kind alone when both ends are tiles of its level, and the
   // kind with the one peer that is not when they are not. Either way the row
-  // starts with the word Cable or Slot, so every row names its kind.
-  const kinds = (html.match(/class="tile-kind"[^>]*>(Cable|Slot)/g) || []).length;
+  // starts with its kind, so every row names it.
+  const kinds = (html.match(/class="tile-kind"[^>]*>(Cable|Slot|Port|Wireless)/g) || []).length;
   const rows = (html.match(/data-wire-id="/g) || []).length;
   assert.equal(kinds, rows, 'every connection row names its kind');
   assert.ok(rows > wires, 'a connection shows on more than one level');

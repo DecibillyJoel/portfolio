@@ -1,5 +1,5 @@
 ---
-name: Microphone cable
+name: XLR cable
 from:
   device: microphone
   port: XLR out
@@ -10,5 +10,5 @@ carries: Analogue audio
 order: 25
 ---
 
-An XLR cable carries the microphone signal to the first preamp of the
-interface, which supplies the phantom power.
+An XLR cable carries the microphone signal to the first preamp, which supplies
+the phantom power.

@@ -1,5 +1,6 @@
 ---
-name: Flash drive link
+name: USB Port
+kind: port
 from:
   device: external-storage
   port: USB-A plug
@@ -10,4 +11,4 @@ carries: USB 2.0
 order: 55
 ---
 
-The drive sits in a port of the Wbacon 7-in-1 enclosure.
+The drive plugs straight into a USB-A port of the Wbacon enclosure.

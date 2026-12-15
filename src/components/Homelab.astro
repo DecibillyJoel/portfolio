@@ -31,7 +31,12 @@ const tilesFor = (level) => (level.kind === 'device' ? [level.node] : level.node
 const kindFor = (level, node) =>
   (level.kind === 'root' ? count(node.nodes.length, 'device', 'devices') : node.kind).toUpperCase();
 // Not every connection carries a cable. A card in a dock slot says so.
-const WIRE_TYPES = { cable: 'Cable', slot: 'Slot' };
+const WIRE_TYPES = {
+  cable: 'Cable',
+  slot: 'Slot',
+  port: 'Port',
+  wireless: 'Wireless',
+};
 const wireType = (kind) => WIRE_TYPES[kind] ?? kind;
 // A box label names the kind, then the one peer that is not a tile of this
 // level. When both ends are tiles, the peer is the page itself, so the kind

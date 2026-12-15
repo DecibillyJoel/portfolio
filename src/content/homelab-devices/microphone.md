@@ -12,5 +12,4 @@ specs:
 order: 20
 ---
 
-A broadcast microphone with its own stand. It reaches the audio interface on an
-XLR cable.
+It stands on its own base and reaches the audio interface on an XLR cable.

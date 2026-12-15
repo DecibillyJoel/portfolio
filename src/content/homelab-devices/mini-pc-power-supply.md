@@ -14,5 +14,5 @@ weight: 1
 order: 40
 ---
 
-The mini PC runs from this external unit. The dock has a supply of its own, so
+The mini PC runs from this external unit. The dock has a separate supply, so
 this one feeds the computer alone.

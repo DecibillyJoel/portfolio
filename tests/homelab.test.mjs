@@ -123,12 +123,12 @@ test('a connection keeps the kind its record names', () => {
   assert.equal(t.wiresById.w1.kind, 'slot');
 });
 
-test('a connection kind that is neither a cable nor a slot raises', () => {
+test('a connection kind outside the four raises', () => {
   const wire = w('w1', 'a', 'b');
-  wire.data.kind = 'wireless';
+  wire.data.kind = 'pipe';
   throws(
     () => buildHomelabTree({ groups: [g('g1')], devices: [d('a'), d('b')], wires: [wire] }),
-    /wireless/,
+    /pipe/,
   );
 });
 

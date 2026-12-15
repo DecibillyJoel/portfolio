@@ -13,5 +13,4 @@ weight: 3
 order: 10
 ---
 
-The display is a portable panel. One cable carries the picture in both
-directions, so the display can also send a signal back.
+The display is a portable panel. One bidirectional cable carries the picture.

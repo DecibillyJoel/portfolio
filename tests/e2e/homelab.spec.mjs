@@ -70,13 +70,13 @@ test('a device with one connection says its name and that count', async ({ page 
   await expect(status(page)).toHaveText('Mini monitor, 1 connection.');
 });
 
-test('a wire opened directly links both of its endpoints', async ({ page }) => {
-  await page.goto('/#homelab/SystemInterfaceDevices/OculinkCable');
+test('a connection opened directly reaches both of its ends', async ({ page }) => {
+  await page.goto('/#homelab/SystemInterfaceDevices/OCuLinkCable');
 
   const detail = shown(page).locator('[data-homelab-detail]');
   await expect(detail.locator('a[href="#homelab/SystemComponents/UM890Pro"]')).toBeVisible();
   await expect(detail.locator('a[href="#homelab/SystemInterfaceDevices/DEG1"]')).toBeVisible();
-  await expect(status(page)).toHaveText('Oculink cable, 2 endpoints.');
+  await expect(status(page)).toHaveText('OCuLink cable.');
 
   // Both ends are on screen, so the drawing holds the run that reaches the other
   // tile. The adapter draws every segment of the level as its own path, so the
@@ -112,7 +112,7 @@ test('a wire opened directly links both of its endpoints', async ({ page }) => {
 });
 
 test('a wire links to the device at its other end, in another group', async ({ page }) => {
-  await page.goto('/#homelab/SystemInterfaceDevices/OculinkCable');
+  await page.goto('/#homelab/SystemInterfaceDevices/OCuLinkCable');
 
   await tile(page, 'deg1-dock').click();
 
@@ -392,16 +392,16 @@ test('a device page draws its own tile above its connection boxes', async ({ pag
 // A connection page draws the run that reaches the other tile, with an arrow
 // that points the way the run travels.
 test('a connection page draws the run that reaches the other tile', async ({ page }) => {
-  await page.goto('/#homelab/HumanInterfaceDevices/WirelessLinkToTheReceiver');
+  await page.goto('/#homelab/HumanInterfaceDevices/WirelessConnection');
 
   await expect(tile(page, 'keyboard')).toBeVisible();
   await expect(page.locator('[data-homelab-wires] path.arrow-out')).toHaveCount(1);
 });
 
-test('a connection says whether it is a cable or a slot', async ({ page }) => {
-  await page.goto('/#homelab/SystemComponents/DEG1Slot');
+test('a connection names its type', async ({ page }) => {
+  await page.goto('/#homelab/SystemComponents/PCIeSlot');
 
-  await expect(status(page)).toHaveText('DEG1 slot, 2 endpoints.');
+  await expect(status(page)).toHaveText('PCIe Slot.');
   const facts = shown(page).locator('[data-homelab-detail] .homelab-facts');
   await expect(facts).toContainText('TYPE');
   await expect(facts).toContainText('Slot');

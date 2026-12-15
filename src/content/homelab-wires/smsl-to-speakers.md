@@ -1,5 +1,5 @@
 ---
-name: Speaker cable
+name: RCA cable
 from:
   device: second-audio-interface
   port: RCA line out
@@ -10,5 +10,4 @@ carries: Analogue audio
 order: 40
 ---
 
-A red and white RCA pair carries the analogue result of the conversion to the
-speakers.
+A red and white RCA pair carries the converted signal to the speakers.

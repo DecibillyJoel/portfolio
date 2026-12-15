@@ -12,5 +12,5 @@ specs:
 order: 15
 ---
 
-A small panel that stands beside the main display. It takes its picture over
-HDMI and its power from a wall brick of its own.
+It stands beside the main display and takes its picture over HDMI. Its power
+comes from a separate wall brick.

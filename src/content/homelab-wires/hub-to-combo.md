@@ -1,5 +1,5 @@
 ---
-name: Hub cable
+name: Hub USB cable
 from:
   device: usb-hub
   port: USB-A plug
@@ -10,5 +10,5 @@ carries: USB 2.0
 order: 50
 ---
 
-The hub takes its place in the chain from a port of the Wbacon 7-in-1 enclosure, so
-one cable to the mini PC serves the drive, the card reader, the hub and the DAC.
+The hub plugs into a port of the Wbacon enclosure, so the one cable to the mini
+PC carries the drive, the card reader, the hub and the DAC.

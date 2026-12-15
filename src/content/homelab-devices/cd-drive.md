@@ -15,4 +15,4 @@ order: 60
 ---
 
 The case holds three things. One USB-A cable carries the drive, the card reader
-and the hub, and the mini PC sees each of them on its own.
+and the hub, and the mini PC sees each of them separately.

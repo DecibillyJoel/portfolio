@@ -17,10 +17,10 @@ export class HomelabDataError extends Error {
 // The root level shows the groups, so its heading names them.
 const ROOT_HEADING = 'Groups';
 
-// A connection is usually a cable, and a card in a dock slot is not one. The
-// record says which, and the page says the same word back.
+// A connection is a cable, a slot, a port or a wireless link. The record says
+// which, and the page says the same word back.
 const WIRE_KIND = 'cable';
-const WIRE_KINDS = new Set([WIRE_KIND, 'slot']);
+const WIRE_KINDS = new Set([WIRE_KIND, 'slot', 'port', 'wireless']);
 
 // A reference() field arrives as a plain id, or as { collection, id } once it
 // is resolved. Both shapes must work here.

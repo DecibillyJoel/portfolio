@@ -1,5 +1,5 @@
 ---
-name: Card power cable
+name: PCIe power cable
 from:
   device: power-supply
   port: PCIe power cable

@@ -13,5 +13,5 @@ specs:
 order: 50
 ---
 
-The mouse receiver sits in the pass-through port, so the keyboard forwards the
-mouse to the mini PC. Both plugs reach the front ports of the computer.
+Both plugs reach the front ports of the computer, so the mouse reaches the mini
+PC down the keyboard's own cable.

@@ -20,7 +20,9 @@ function report(level) {
     // no connection says its name alone.
     return wires === 0 ? `${heading}.` : `${heading}, ${plural(wires, 'connection', 'connections')}.`;
   }
-  if (kind === 'wire') return `${heading}, ${plural(nodes, 'endpoint', 'endpoints')}.`;
+  // A connection names itself alone. Its two endpoints are the tiles beside it,
+  // so counting them tells the reader nothing.
+  if (kind === 'wire') return `${heading}.`;
   return `${plural(nodes, 'group', 'groups')}.`;
 }
 

@@ -5,7 +5,7 @@ from:
   port: DC plug
 to:
   device: um890-pro
-  port: DC power input
+  port: DC input
 carries: DC power
 order: 95
 ---

@@ -14,5 +14,5 @@ order: 10
 ---
 
 The graphics card lives outside the computer here. One OCuLink cable carries
-four PCIe lanes between the dock and the mini PC, so the card works as if it sat
-in a slot of its own.
+four PCIe lanes between the dock and the mini PC, so the card runs as if it sat
+in a slot.

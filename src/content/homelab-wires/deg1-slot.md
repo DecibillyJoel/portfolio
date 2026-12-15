@@ -1,9 +1,9 @@
 ---
-name: DEG1 slot
+name: PCIe Slot
 kind: slot
 from:
   device: graphics-card
-  port: PCIe x16
+  port: PCIe x16 edge connector
 to:
   device: deg1-dock
   port: PCIe x16 slot
@@ -11,6 +11,5 @@ carries: PCIe
 order: 15
 ---
 
-The card sits in the slot on the dock. There is no wire in this link. The card
-plugs in, and the dock carries its lanes on to the mini PC over the Oculink
-cable.
+The card plugs into the slot on the dock, and the dock carries its lanes to the
+mini PC over the OCuLink cable.

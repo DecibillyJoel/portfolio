@@ -1,14 +1,15 @@
 ---
-name: Wireless link to the receiver
+name: Wireless connection
+kind: wireless
 from:
   device: mouse
-  port: USB receiver
+  port: Wireless
 to:
   device: keyboard
   port: USB-A pass-through port
-carries: USB 2.0
+carries: 2.4 GHz wireless
 order: 75
 ---
 
-The receiver holds the wireless link to the mouse, and the keyboard forwards it
-to the mini PC. There is no cable between the mouse and the receiver.
+The receiver holds the wireless connection to the mouse, and the keyboard
+forwards it to the mini PC.

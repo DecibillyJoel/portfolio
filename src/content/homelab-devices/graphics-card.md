@@ -10,11 +10,11 @@ specs:
   - 8 GB GDDR6, factory overclocked
   - 3 DisplayPort 1.4a ports and 1 HDMI 2.1a port
   - 1 eight-pin power connector, 2.5 slot cooler
-  - A PCIe 4.0 x16 card, linked to the mini PC at x4
+  - A PCIe 4.0 x16 card, connected to the mini PC at x4
 weight: 2
 order: 20
 ---
 
 The card sits in the DEG1 dock, outside the case of the mini PC. One OCuLink
 cable carries four PCIe lanes to the mini PC, so the card runs at x4 of its
-sixteen lanes. One display is connected, to the second DisplayPort.
+sixteen lanes. The main display reaches it on the second DisplayPort.

@@ -18,5 +18,4 @@ order: 10
 
 A miniature PC. It holds the memory and the system drive,
 and one M.2 slot turns into an OCuLink port that reaches the eGPU dock. The
-built-in Radeon graphics drive nothing: the display cable runs to the discrete
-card.
+built-in Radeon graphics drive no display: the cable runs to the discrete card.

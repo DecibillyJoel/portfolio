@@ -12,5 +12,5 @@ specs:
 order: 40
 ---
 
-This hub daisy-chains off the Wbacon 7-in-1 enclosure. A switch per port means a
-device can be cut without unplugging it.
+It plugs into the Wbacon 7-in-1 enclosure. A switch per port means a device can
+be cut without unplugging it.
