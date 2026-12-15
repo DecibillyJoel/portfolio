@@ -9,10 +9,11 @@ test('a record name glues into one address segment', () => {
 });
 
 test('every site view declares one trail', () => {
-  for (const address of ['about', 'certs', 'projects', '404', 'portfolio', 'homelab']) {
+  for (const address of ['about', 'certs', '404', 'portfolio', 'homelab']) {
     assert.match(trailFor(address), /\|$/, address);
   }
   assert.equal(trailFor('nothing-here'), null, 'no owner for an unknown address');
+  assert.equal(trailFor('projects'), null, 'the Projects view carries no address');
 });
 
 test('every trail key reads as one address', () => {
@@ -24,14 +25,14 @@ test('every trail key reads as one address', () => {
 test('the site views carry the exact trails', () => {
   assert.equal(trails.about, 'About Me|');
   assert.equal(trails.certs, 'Certifications|');
-  assert.equal(trails.projects, 'Projects|');
+  assert.equal(trails.projects, undefined, 'the Projects view carries no address');
   assert.equal(trails['404'], 'Dead Air|');
 });
 
 test('every project route names Projects then its own label', () => {
-  assert.equal(trails.portfolio, 'Projects|projects|Portfolio|');
-  assert.equal(trails.radio, 'Projects|projects|Maximum Slappage|');
-  assert.equal(trails.game, 'Projects|projects|Smiles Sadistic Adventure|');
-  assert.equal(trails.audio, 'Projects|projects|Audio Productions|');
-  assert.equal(trails.homelab, 'Projects|projects|Homelab|');
+  assert.equal(trails.portfolio, 'Projects|portfolio|Portfolio|');
+  assert.equal(trails.radio, 'Projects|portfolio|Maximum Slappage|');
+  assert.equal(trails.game, 'Projects|portfolio|Smiles Sadistic Adventure|');
+  assert.equal(trails.audio, 'Projects|portfolio|Audio Productions|');
+  assert.equal(trails.homelab, 'Projects|portfolio|Homelab|');
 });

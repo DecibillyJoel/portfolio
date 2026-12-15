@@ -14,15 +14,19 @@ export function segmentOf(name) {
     .join('');
 }
 
-// Each site view declares its own label as its trail.
-const viewTrails = Object.fromEntries(views.map(({ hash, label }) => [hash, `${label}|`]));
+// Each site view that owns an address declares its own label as its trail. The
+// Projects view owns none, so it declares none.
+const viewTrails = Object.fromEntries(
+  views.filter((view) => view.hash).map(({ hash, label }) => [hash, `${label}|`]),
+);
 
 // The 404 view has one fixed address, so the panel and the document agree.
 const notFoundTrails = { '404': 'Dead Air|' };
 
-// Every project route sits under the projects view.
+// Every project route sits under the projects view, which is named by the
+// project the view holds rather than by an address of its own.
 const projectTrails = Object.fromEntries(
-  projects.map(({ hash, label }) => [hash, `Projects|projects|${label}|`]),
+  projects.map(({ hash, label }) => [hash, `Projects|portfolio|${label}|`]),
 );
 
 // One key per address, one trail string per key.

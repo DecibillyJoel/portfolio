@@ -133,8 +133,8 @@ export function initProjects(root = document) {
     if (list) showBar(list.hidden);
   }
 
-  // The project on screen, so the router only sends a bare #projects to the
-  // first project when the view is empty. Otherwise the loaded project stays.
+  // The project on screen, so a press on the Projects tab opens the one already
+  // loaded. Otherwise the view opens on the default project.
   let currentId = null;
 
   function show(id) {
@@ -162,8 +162,7 @@ export function initProjects(root = document) {
     root.dispatchEvent(new CustomEvent('projects:change', { detail: { project: id } }));
   }
 
-  // The first project is the one the Projects view opens with, so the router can
-  // send a bare #projects there instead of showing a chooser.
+  // The first project is the one the Projects view opens with.
   const defaultId = buttons[0]?.dataset.subTabTarget ?? null;
 
   initTablistKeys(list, buttons);

@@ -15,7 +15,7 @@ Every account this person owns appears under Contact below.
 ## Views
 
 - [About Me](https://joeofsometrades.com/#about): A short introduction and every contact link.
-- [Projects](https://joeofsometrades.com/#projects): The project index.
+- [Projects](https://joeofsometrades.com/#portfolio): The projects, each with its own address under Projects below.
 - [Certifications](https://joeofsometrades.com/#certs): Certifications and their dates, with a link to each official description.
 
 ## Projects

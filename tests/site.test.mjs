@@ -61,7 +61,7 @@ test('page mounts every view in one document', () => {
 test('the tab bar carries both tabs and the brand row carries About Me', () => {
   const html = readIndex();
   // The selected tab carries a decorative prompt, so drop the markup first.
-  const labels = [...html.matchAll(/data-tab-target="([a-z-]+)"[^>]*>([\s\S]*?)<\/a>/g)]
+  const labels = [...html.matchAll(/data-tab-target="([a-z-]+)"[^>]*>([\s\S]*?)<\/(?:a|button)>/g)]
     .map((m) => [m[1], m[2].replace(/<span[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, '').trim()]);
   assert.deepEqual(labels, [
     ['projects', 'Projects'],
@@ -187,11 +187,10 @@ test('the status badge knows all five states and reacts to tab changes', () => {
   assert.match(all, /tabs:change/);
 });
 
-test('every tab and sub-tab is a native link with its own hash', () => {
+test('every address a visitor can open is a native link with its own hash', () => {
   const html = readIndex();
   const links = [
     ['data-view="about"', '#about'],
-    ['data-tab-target="projects"', '#projects'],
     ['data-tab-target="certifications"', '#certs'],
     ['data-sub-tab-target="maximum-slappage"', '#radio'],
     ['data-sub-tab-target="soundcloud"', '#audio'],
@@ -201,6 +200,22 @@ test('every tab and sub-tab is a native link with its own hash', () => {
   for (const [attr, hash] of links) {
     assert.match(html, new RegExp(`<a[^>]*${attr}[^>]*href="${hash}"`), `missing ${attr} to ${hash}`);
   }
+});
+
+// The Projects view always holds one project, so it has no address of its own.
+// The tab is a control, and a press changes no hash.
+test('the Projects tab is a button with no address of its own', () => {
+  const html = readIndex();
+  const tag = html.match(/<button[^>]*data-tab-target="projects"[^>]*>/)?.[0] ?? '';
+  assert.notEqual(tag, '', 'the Projects tab is a button');
+  assert.match(tag, /role="tab"/);
+  assert.match(tag, /type="button"/);
+  assert.match(tag, /aria-controls="panel-projects"/);
+  assert.doesNotMatch(tag, /href=|data-hash=/, 'the Projects tab carries no address');
+  // The other tab stays a plain link.
+  assert.match(html, /<a[^>]*data-tab-target="certifications"[^>]*href="#certs"/);
+  // No element in the page offers a bare #projects address any more.
+  assert.doesNotMatch(html, /href="#projects"/);
 });
 
 test('hash routing drives the view and browser history', () => {
@@ -275,7 +290,7 @@ test('robots.txt and llms.txt ship with the site', () => {
 
   const llms = readFileSync(join(DIST, 'llms.txt'), 'utf8');
   assert.match(llms, /^# @JoeOfSomeTrades$/m);
-  for (const route of ['#about', '#projects', '#certs', '#radio', '#portfolio', '#game', '#audio']) {
+  for (const route of ['#about', '#certs', '#radio', '#portfolio', '#game', '#audio']) {
     assert.ok(llms.includes(route), `llms.txt is missing ${route}`);
   }
 });
@@ -298,9 +313,11 @@ test('a real 404 page ships and points back at every view', () => {
   assert.equal((notFound.match(/<h2[\s>]/g) || []).length, 1);
   assert.match(notFound, /<main id="main" tabindex="-1"[^>]*>/);
   assert.match(notFound, /<a class="skip-link" href="#main"[^>]*>/);
-  for (const route of ['/#about', '/#projects', '/#certs', '/#radio', '/#portfolio', '/#game', '/#audio']) {
+  for (const route of ['/#about', '/#certs', '/#radio', '/#portfolio', '/#game', '/#audio']) {
     assert.ok(notFound.includes(`href="${route}"`), `404.html is missing ${route}`);
   }
+  // The Projects view carries no address, so the list offers none.
+  assert.ok(!notFound.includes('href="/#projects"'), '404.html offers a bare #projects');
   // The 404 page renders no tab bar, so it must not reference panels that only
   // index.html provides.
   assert.doesNotMatch(notFound, /role="tablist"|aria-controls|data-tab-target|data-sub-tab-target/);
@@ -913,7 +930,7 @@ test('the page carries a not-found panel that no tab controls', () => {
   assert.match(panel, /Signal lost\. Tune in to an active frequency below:/);
 
   const links = panel.match(/<a [^>]*href="#[a-z-]+"/g) || [];
-  assert.equal(links.length, 8);
+  assert.equal(links.length, 7);
   assert.match(panel, /href="#game"/);
   assert.doesNotMatch(panel, /href="\/#/, 'the in-page view takes bare hashes');
 });
@@ -1210,9 +1227,10 @@ test('the page renders the navigation from the one route list', () => {
   assert.deepEqual([...rendered].sort(), routes.map(({ hash }) => hash).sort());
   // About Me leads, because it sits in the brand row, and the tab bar then
   // keeps the order the list gives it.
+  // The Projects tab carries no hash, so it adds none to the page.
   assert.deepEqual(rendered, [
     landing.hash,
-    ...tabs.map(({ hash }) => hash),
+    ...tabs.map(({ hash }) => hash).filter(Boolean),
     ...projects.map(({ hash }) => hash),
   ]);
 });
@@ -1279,10 +1297,11 @@ test('every clickable wears the one link colour, and the badge wears the handle 
 
   // The tabs, the sub-tabs, the Links link in the brand row and the theme
   // button all take the link colour, so every clickable reads as one group.
-  // The tab anchors are scoped by their own attribute rather than by a
-  // descendant selector, so their rule starts with a bare `a`.
+  // The tabs are scoped by their own attribute rather than by a descendant
+  // selector, so their rule starts with a bare `a`. The Projects tab is a
+  // button, so the same rule carries both element names.
   for (const [pattern, label] of [
-    [/\}a\[[^\]]*\]\{font:inherit;color:var\(--green\)/, 'a tab'],
+    [/\}a\[[^\]]*\],button\[[^\]]*\]\{font:inherit;color:var\(--green\)/, 'a tab'],
     [/\.sub-tabs\[[^\]]*\] a\[[^\]]*\]\{font:inherit;color:var\(--green\)/, 'a sub-tab'],
     [/\.brand-link\[[^\]]*\]\{color:var\(--green\)/, 'the Links link'],
     [/\.theme-toggle\[[^\]]*\]\{height:var\(--control-h\);color:var\(--green\)/, 'the theme button'],
@@ -1292,7 +1311,7 @@ test('every clickable wears the one link colour, and the badge wears the handle 
 
   // Selection is shown by the prompt alone, so no clickable needs a second
   // colour, and hover underlines instead of recolouring.
-  assert.match(html, /\{a\[[^\]]*\]:hover\{text-decoration:underline\}/);
+  assert.match(html, /\{a\[[^\]]*\]:hover,button\[[^\]]*\]:hover\{text-decoration:underline\}/);
   assert.match(html, /\.sub-tabs\[[^\]]*\] a\[[^\]]*\]:hover\{text-decoration:underline\}/);
   assert.match(html, /\.brand-link\[[^\]]*\]:hover\{text-decoration:underline\}/);
 

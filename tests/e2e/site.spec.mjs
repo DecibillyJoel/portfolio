@@ -205,12 +205,14 @@ test('first load defaults to #about and reload keeps the current hash', async ({
   await expect(tab(page, 'projects')).toHaveAttribute('aria-selected', 'false');
   await expect(tab(page, 'certifications')).toHaveAttribute('aria-selected', 'false');
 
+  // The press opens the view on the project it holds, so the address takes that
+  // project and Back returns the visitor to About Me.
   await tab(page, 'projects').click();
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
   await expect(panel(page, 'projects')).toBeVisible();
 
   await page.reload();
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
   await expect(panel(page, 'projects')).toBeVisible();
 
   const autoplay = await page.evaluate(() => ({
@@ -235,11 +237,73 @@ test('the Projects view opens on its first project and loads no embed', async ({
   await expect(loadedFrames(page)).toHaveCount(0);
   await expect(page.locator('[data-project-empty]')).toHaveCount(0);
   await expect(subTab(page, 'portfolio')).toHaveAttribute('aria-selected', 'true');
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
 
+  // The old Projects address is no address of its own, so a direct load of it
+  // ends on the project the view always holds.
   await page.goto('/#projects');
+  await expect(page).toHaveURL(/#portfolio$/);
   await expect(page.locator('[data-project="portfolio"]')).toBeVisible();
   await expect(subTab(page, 'portfolio')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the Projects tab opens its view on a real address and leaves the chooser up', async ({ page }) => {
+  await blockEmbed(page);
+  await page.goto('/#certs');
+  await expect(panel(page, 'certifications')).toBeVisible();
+  await expect(projectBar(page)).toBeHidden();
+
+  // The view is not on screen, so the press opens it as a navigation. The
+  // address takes the project on screen, so Back returns the visitor to the
+  // view they came from, and the chooser stays up.
+  await tab(page, 'projects').click();
+  await expect(page).toHaveURL(/#portfolio$/);
+  await expect(panel(page, 'projects')).toBeVisible();
+  await expect(page.locator('[data-project="portfolio"]')).toBeVisible();
+  await expect(projectBar(page)).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#certs$/);
+  await expect(panel(page, 'certifications')).toBeVisible();
+});
+
+test('the Projects tab only folds the chooser while its view is on screen', async ({ page }) => {
+  await blockEmbed(page);
+  await page.goto('/#radio');
+  await expect(page.locator('[data-project="maximum-slappage"]')).toBeVisible();
+  await expect(projectBar(page)).toBeHidden();
+
+  // The view is already on screen, so the press only brings the chooser back.
+  // The address keeps the project that stays on screen.
+  await tab(page, 'projects').click();
+  await expect(page).toHaveURL(/#radio$/);
+  await expect(projectBar(page)).toBeVisible();
+  await expect(page.locator('[data-project="maximum-slappage"]')).toBeVisible();
+
+  // A second press puts the bar back where the route left it.
+  await tab(page, 'projects').click();
+  await expect(page).toHaveURL(/#radio$/);
+  await expect(projectBar(page)).toBeHidden();
+  await expect(page.locator('[data-project="maximum-slappage"]')).toBeVisible();
+});
+
+test('the Projects tab opens on Enter and folds the chooser on Space', async ({ page }) => {
+  await blockEmbed(page);
+  await page.goto('/#certs');
+  await tab(page, 'certifications').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tab(page, 'projects')).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#portfolio$/);
+  await expect(projectBar(page)).toBeVisible();
+
+  // Space activates the button too, and the view is on screen now, so the press
+  // folds the chooser without touching the address.
+  await tab(page, 'projects').focus();
+  await page.keyboard.press('Space');
+  await expect(page).toHaveURL(/#portfolio$/);
+  await expect(projectBar(page)).toBeHidden();
 });
 
 test('only one project embed is loaded at a time', async ({ page }) => {
@@ -411,7 +475,7 @@ test('the brand row link opens the About Me view and marks itself current', asyn
   await blockEmbed(page);
   await page.goto('/');
   await tab(page, 'projects').click();
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
 
   const link = viewLink(page, 'about');
   await link.focus();
@@ -423,7 +487,7 @@ test('the brand row link opens the About Me view and marks itself current', asyn
   await expect(tab(page, 'projects')).toHaveAttribute('aria-selected', 'false');
 
   await page.goBack();
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
   await expect(link).not.toHaveAttribute('aria-current', 'true');
   await expect(tab(page, 'projects')).toHaveAttribute('aria-selected', 'true');
 });
@@ -515,8 +579,9 @@ test('every view has its own hash URL', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/#about$/);
 
+  // The Projects tab writes the project the view holds, not the view name.
   await tab(page, 'projects').click();
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
 
   await tab(page, 'certifications').click();
   await expect(page).toHaveURL(/#certs$/);
@@ -564,7 +629,7 @@ test('browser back and forward move between views without a reload', async ({ pa
   await expect(page).toHaveURL(/#radio$/);
 
   await page.goBack();
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
   await expect(panel(page, 'projects')).toBeVisible();
 
   await page.goBack();
@@ -572,7 +637,7 @@ test('browser back and forward move between views without a reload', async ({ pa
   await expect(panel(page, 'about')).toBeVisible();
 
   await page.goForward();
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
 
   expect(await page.evaluate(() => window.__loads)).toBe(1);
 });
@@ -587,12 +652,12 @@ test('an unknown path returns a 404 page with links back to the views', async ({
   await expect(page.locator('#main')).toHaveCount(1);
   await expect(page.locator('iframe')).toHaveCount(0);
 
+  // The Projects view carries no address, so the list offers none.
   const links = page.locator('.routes a');
-  await expect(links).toHaveCount(8);
+  await expect(links).toHaveCount(7);
   const hrefs = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
   expect(hrefs).toEqual([
     '/#about',
-    '/#projects',
     '/#certs',
     '/#portfolio',
     '/#radio',
@@ -601,8 +666,8 @@ test('an unknown path returns a 404 page with links back to the views', async ({
     '/#homelab',
   ]);
 
-  await page.locator('.routes a', { hasText: 'Projects' }).click();
-  await expect(page).toHaveURL(/#projects$/);
+  await page.locator('.routes a', { hasText: 'Portfolio' }).click();
+  await expect(page).toHaveURL(/#portfolio$/);
   await expect(panel(page, 'projects')).toBeVisible();
 });
 
@@ -642,11 +707,10 @@ test('the 404 view links back to every live view without a reload', async ({ pag
   await expect(panel(page, 'not-found')).toBeVisible();
 
   const links = page.locator('#panel-not-found .routes a');
-  await expect(links).toHaveCount(8);
+  await expect(links).toHaveCount(7);
   const hrefs = await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
   expect(hrefs).toEqual([
     '#about',
-    '#projects',
     '#certs',
     '#portfolio',
     '#radio',
@@ -735,7 +799,10 @@ test('the page fills the viewport at every size and only the panel body scrolls'
   await blockEmbed(page);
   // This view keeps the chooser up, so the sub-tab bar is part of the shell
   // that has to fit above the scrolling body.
-  await page.goto('/#projects');
+  await page.goto('/');
+  await tab(page, 'projects').click();
+  await expect(panel(page, 'projects')).toBeVisible();
+  await expect(projectBar(page)).toBeVisible();
 
   for (const size of SHELL_VIEWPORTS) {
     await page.setViewportSize(size);
@@ -1427,8 +1494,9 @@ test('the sub-tab bar reads as the second level of chrome', async ({ page }) => 
   const measure = async (width) => {
     await page.setViewportSize({ width, height: 800 });
     // The chooser has to be up to be measured, and a project route folds it
-    // away, so this reads the view rather than one of its projects.
-    await page.goto('/#projects');
+    // away, so the bar is brought back with a press on the Projects tab.
+    await page.goto('/');
+    await tab(page, 'projects').click();
     await expect(projectBar(page)).toBeVisible();
     return page.evaluate(() => {
       const height = (el) => Math.round(el.getBoundingClientRect().height);
@@ -1628,7 +1696,7 @@ test('the landing view marks the brand row link as current', async ({ page }) =>
 
   // Leaving the view clears the mark, so only one item ever shows the prompt.
   await tab(page, 'projects').click();
-  await expect(page).toHaveURL(/#projects$/);
+  await expect(page).toHaveURL(/#portfolio$/);
   await expect(viewLink(page, 'about')).not.toHaveAttribute('aria-current', 'true');
   await expect(tab(page, 'projects')).toHaveAttribute('aria-selected', 'true');
 });
@@ -1683,8 +1751,12 @@ test('the Audio Productions frame picks its size from the viewport', async ({ pa
 test('a wrapped row of tabs takes the same air the header uses between its rows', async ({ page }) => {
   await blockEmbed(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#projects');
+  await page.goto('/');
+  await tab(page, 'projects').click();
   await expect(panel(page, 'projects')).toBeVisible();
+  // The bar measures itself once it is on screen, so the marks follow the
+  // first paint of the view.
+  await expect(page.locator('#panel-projects .sub-tabs')).toHaveAttribute('data-wrapped', 'true');
 
   const marks = await page.evaluate(() => {
     const items = [...document.querySelectorAll('[data-sub-tab-target]')];
@@ -1750,7 +1822,8 @@ test('a wrapped row of tabs takes the same air the header uses between its rows'
 test('a single row of sub-tabs keeps its hairline between every pair', async ({ page }) => {
   await blockEmbed(page);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/#projects');
+  await page.goto('/');
+  await tab(page, 'projects').click();
   await expect(panel(page, 'projects')).toBeVisible();
 
   const marks = await page.evaluate(() => ({
@@ -1794,7 +1867,8 @@ test('the sub-tabs draw a rule per wrapped row and end each row without a hairli
   await blockEmbed(page);
   // Narrow enough that five sub-tabs cannot share one line.
   await page.setViewportSize({ width: 320, height: 844 });
-  await page.goto('/#projects');
+  await page.goto('/');
+  await tab(page, 'projects').click();
 
   const subs = page.locator('.sub-tabs');
   await expect(subs).toHaveAttribute('data-wrapped', 'true');
@@ -1836,7 +1910,10 @@ test('a view takes a focus stop only while it can scroll', async ({ page }) => {
 test('a row rule is as wide as the tab bar, whatever bar draws it', async ({ page }) => {
   await blockEmbed(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#projects');
+  await page.goto('/');
+  await tab(page, 'projects').click();
+  await expect(panel(page, 'projects')).toBeVisible();
+  await expect(page.locator('#panel-projects .sub-tabs')).toHaveAttribute('data-wrapped', 'true');
 
   const widths = await page.evaluate(() => {
     const width = (el) => Math.round(el.getBoundingClientRect().width * 10) / 10;

@@ -54,25 +54,33 @@ export function initRouter(root = document) {
 
   const projectTab = root.querySelector('[data-sub-tab-target]')?.closest('[data-panel]')?.dataset.panel;
 
-  // The tab that carries the chooser, so a press on it can be read as a toggle.
-  const projectsTabLink = projectTab
-    ? root.querySelector(`[data-tab-target="${projectTab}"][data-hash]`)
+  // The tab that carries the chooser. It is a control rather than a link, so
+  // every press on it is handled here.
+  const projectsTab = projectTab
+    ? root.querySelector(`[data-tab-target="${projectTab}"]`)
     : null;
 
-  function isCurrent(link) {
-    return window.location.hash.replace(/^#/, '') === link?.dataset.hash;
-  }
+  // A press opens the view on the project it holds, and the chooser then stays
+  // in sight. The address follows the project, so Back returns to the view the
+  // visitor came from. The flag carries that wish across the navigation the
+  // press starts, because the route that answers it folds the chooser away.
+  // A press while the view is already open only folds the chooser, and leaves
+  // the address alone.
+  let openChooser = false;
 
-  // Pressing the Projects tab while its view is already open folds the chooser
-  // away, rather than doing nothing. The address does not change then, so no
-  // route runs and the press is handled here.
-  function toggleOpenView(link) {
-    if (link !== projectsTabLink || !isCurrent(link)) return false;
-    projects?.toggleBar();
-    return true;
-  }
-
-  projectsTabLink?.addEventListener('click', () => toggleOpenView(projectsTabLink));
+  projectsTab?.addEventListener('click', (event) => {
+    event.preventDefault();
+    // The view is already on screen, so the press only folds the chooser away.
+    if (projectsTab.getAttribute('aria-selected') === 'true') {
+      projects?.toggleBar();
+      return;
+    }
+    const id = projects?.current() ?? projects?.defaultId;
+    const project = id ? root.querySelector(`[data-sub-tab-target="${id}"][data-hash]`) : null;
+    if (!project) return;
+    openChooser = true;
+    window.location.hash = project.dataset.hash;
+  });
 
   const defaultTitle = document.title;
 
@@ -81,20 +89,16 @@ export function initRouter(root = document) {
     if (projectRoutes.has(name)) {
       if (projectTab) tabs.show(projectTab);
       projects.show(projectRoutes.get(name));
-      // A project fills the view, so the chooser folds away.
-      projects.showBar(false);
+      // A project fills the view, so the chooser folds away, unless a press on
+      // the Projects tab asked for it. That is the one difference between two
+      // arrivals at the same address, and it is deliberate: the chooser takes
+      // 57 px the drawing needs, so a link carries the folded picture and only
+      // a press brings the chooser back.
+      projects.showBar(openChooser);
+      openChooser = false;
       return;
     }
-    const tab = tabRoutes.get(name) ?? tabRoutes.get(defaultHash);
-    tabs.show(tab);
-    // The Projects view opens on its first project rather than on a chooser, so
-    // a bare #projects always has something in it. A project already on screen
-    // stays, so returning to the view does not switch away from it.
-    if (projectTab && tab === projectTab) {
-      if (projects.defaultId && !projects.current()) projects.show(projects.defaultId);
-      // The view carries the chooser, which a project route folded away.
-      projects.showBar(true);
-    }
+    tabs.show(tabRoutes.get(name) ?? tabRoutes.get(defaultHash));
   }
 
   // An unknown hash is a real address the user asked for. Keep it in the
@@ -112,8 +116,14 @@ export function initRouter(root = document) {
   }
 
   function route() {
-    const name = window.location.hash.replace(/^#/, '');
+    let name = window.location.hash.replace(/^#/, '');
     if (ignoredHashes.has(name)) return;
+    // The Projects view carries no address of its own, so its own name lands on
+    // the project the view holds rather than on a dead address.
+    if (projectTab && name === projectTab) {
+      name = projects?.defaultId ?? projectTab;
+      window.history.replaceState(null, '', `#${name}`);
+    }
     // A homelab address opens the homelab project whichever level it names.
     const target = homelabAddresses.has(name) ? 'homelab' : name;
     if (tabRoutes.has(target) || projectRoutes.has(target)) {
@@ -134,12 +144,12 @@ export function initRouter(root = document) {
   }
 
   // Links activate with Enter natively. Space is not native for links, so
-  // mirror the tablist keyboard behavior.
+  // mirror the tablist keyboard behavior. A button takes both keys already.
   for (const link of root.querySelectorAll('a[data-hash]')) {
     link.addEventListener('keydown', (event) => {
       if (event.key === ' ') {
         event.preventDefault();
-        if (!toggleOpenView(link)) window.location.hash = link.dataset.hash;
+        window.location.hash = link.dataset.hash;
       }
     });
   }

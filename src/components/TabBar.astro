@@ -2,17 +2,23 @@
 import { tabs } from '../data/routes.js';
 ---
 <nav class="tab-bar" role="tablist" aria-label="Sections" data-rows>
-  {tabs.map((tab) => (
-    <a
-      role="tab"
-      id={`tab-${tab.id}`}
-      data-tab-target={tab.id}
-      data-hash={tab.hash}
-      href={`#${tab.hash}`}
-      aria-controls={`panel-${tab.id}`}
-      aria-selected="false"
-    ><span class="prompt" aria-hidden="true">{'> '}</span>{tab.label}</a>
-  ))}
+  {tabs.map((tab) => {
+    // A view with an address of its own is a link. The Projects view holds one
+    // project rather than an address, so its tab is a control instead.
+    const Tag = tab.hash ? 'a' : 'button';
+    return (
+      <Tag
+        role="tab"
+        id={`tab-${tab.id}`}
+        data-tab-target={tab.id}
+        data-hash={tab.hash}
+        href={tab.hash ? `#${tab.hash}` : undefined}
+        type={tab.hash ? undefined : 'button'}
+        aria-controls={`panel-${tab.id}`}
+        aria-selected="false"
+      ><span class="prompt" aria-hidden="true">{'> '}</span>{tab.label}</Tag>
+    );
+  })}
 </nav>
 
 <style>
@@ -21,7 +27,8 @@ import { tabs } from '../data/routes.js';
     display: flex;
     gap: 2.0625rem;
   }
-  a {
+  a,
+  button {
     background: none;
     border: 0;
     padding: 0.5625rem 0;
@@ -35,7 +42,9 @@ import { tabs } from '../data/routes.js';
   /* A short hairline, centred in the gap between two tabs, so the list reads as
      separate items. It is decoration over the gap, so it adds no width and
      carries no text. A measured bar appends its row rules as children, so the
-     last item is found by type rather than by child position. */
+     last item is found by type rather than by child position. The Projects tab
+     is a button, so it names the hairline on its own. */
+  .tab-bar button::after,
   .tab-bar a:not(:last-of-type)::after {
     content: '';
     position: absolute;
@@ -49,19 +58,23 @@ import { tabs } from '../data/routes.js';
   /* A hairline divides two neighbours. When the list wraps, the last tab on a
      row has no neighbour beside it, so its hairline would sit against nothing.
      tablist.js measures which row each tab landed on and marks those. */
-  .tab-bar a[data-row-end]::after { display: none; }
+  .tab-bar a[data-row-end]::after,
+  .tab-bar button[data-row-end]::after { display: none; }
   /* Every clickable on the site wears one colour: the link colour. The prompt
      marks the selected tab, so selection needs no second colour. */
   .prompt { display: none; }
-  a[aria-selected='true'] .prompt { display: inline; }
-  a:focus-visible {
+  a[aria-selected='true'] .prompt,
+  button[aria-selected='true'] .prompt { display: inline; }
+  a:focus-visible,
+  button:focus-visible {
     outline: 2px solid var(--magenta);
     outline-offset: 2px;
     text-decoration: underline;
   }
 
   @media (hover: hover) {
-    a:hover { text-decoration: underline; }
+    a:hover,
+    button:hover { text-decoration: underline; }
   }
 
   @media (max-width: 1149px) {
@@ -72,7 +85,8 @@ import { tabs } from '../data/routes.js';
       flex-wrap: wrap;
       gap: var(--wrap-gap) 1.3125rem;
     }
-    a {
+    a,
+    button {
       padding: 0.4375rem 0;
       font-size: 1rem;
     }
@@ -81,7 +95,9 @@ import { tabs } from '../data/routes.js';
        which adds back up to the same air the About Me line leaves above the
        tab list. */
     .tab-bar[data-wrapped] { gap: var(--wrap-gap) 1.3125rem; }
-    .tab-bar[data-wrapped] a { padding: 0.125rem 0; }
+    .tab-bar[data-wrapped] a,
+    .tab-bar[data-wrapped] button { padding: 0.125rem 0; }
+    .tab-bar button::after,
     .tab-bar a:not(:last-of-type)::after { right: -0.65625rem; }
   }
 </style>
