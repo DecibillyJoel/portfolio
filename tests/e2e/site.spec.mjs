@@ -569,9 +569,9 @@ test('every Certification card shows its issuer, dates, and an official page', a
     ),
   ).toBe(true);
 
-  // The credential links live on LinkedIn, but the page must not link to it.
+  // Every credential name is the link to its official description.
   await expect(page.locator('#panel-certifications a[href*="linkedin"]')).toHaveCount(0);
-  await expect(panel(page, 'certifications')).toContainText('you can find them on my LinkedIn page');
+  await expect(panel(page, 'certifications')).toContainText('Each name opens the official description');
 });
 
 test('every view has its own hash URL', async ({ page }) => {
@@ -1885,6 +1885,39 @@ test('the sub-tabs draw a rule per wrapped row and end each row without a hairli
   // in the list the keyboard walks.
   await expect(page.locator('.sub-tabs a[data-row-end]')).toHaveCount(rows.lines - 1);
   await expect(page.locator('.sub-tabs a[role="tab"]')).toHaveCount(5);
+});
+
+test('a modified arrow leaves the tab list to the browser', async ({ page }) => {
+  await blockEmbed(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/#certs');
+  await tab(page, 'certifications').focus();
+
+  // Ctrl with an arrow is a browser or system shortcut, so the list must not
+  // move focus and must not swallow the key.
+  await page.keyboard.press('Control+ArrowRight');
+  await expect(tab(page, 'certifications')).toBeFocused();
+
+  // A plain arrow still moves.
+  await page.keyboard.press('ArrowLeft');
+  await expect(tab(page, 'projects')).toBeFocused();
+});
+
+test('a focus stop stays while it holds the focus', async ({ page }) => {
+  await blockEmbed(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/#game');
+  const region = page.locator('#panel-projects .projects-scroll');
+  await expect(region).toHaveAttribute('tabindex', '0');
+  await region.focus();
+  await expect(region).toBeFocused();
+
+  // The next view fits, so it needs no stop. Taking the stop away from the
+  // element that holds focus would drop the keyboard user on the body, so it
+  // waits until focus has moved on.
+  await page.evaluate(() => { location.hash = '#portfolio'; });
+  await expect(region).toBeFocused();
+  await expect(region).toHaveAttribute('tabindex', '0');
 });
 
 test('a view takes a focus stop only while it can scroll', async ({ page }) => {

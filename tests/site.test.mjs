@@ -90,7 +90,7 @@ test('About Me holds the approved paragraph above the links', () => {
   assert.match(panel, /class="heading"[^>]*>ABOUT ME</);
   assert.match(
     panel,
-    /class="lede"[^>]*>I'm an enthusiast of all things IT, music, audio, and game design and development\. I've made this site to share all my works and passions with you\. Please enjoy exploring these links and the tabs at the top of this site\.</,
+    /class="lede"[^>]*>I'm an enthusiast of all things IT, music, audio, and game design and development\. I've made this site to share all my works and passions with you\.</,
   );
   // The view carries no heading of its own for the links beyond the paragraph.
   assert.doesNotMatch(panel, /Socials and profiles|>LINKS</);
@@ -137,9 +137,9 @@ test('Certifications lists four credentials with dates and official pages', () =
     assert.ok(panel.includes(`href="${href}"`), `missing page ${href}`);
   }
   assert.equal((panel.match(/<h3[\s>]/g) || []).length, 4);
-  // The LinkedIn note is prose on the page, but LinkedIn itself must not be linked.
+  // Each credential is itself the link, so the page links only to the issuer.
   assert.match(panel, /These are all the certifications I've earned so far\./);
-  assert.match(panel, /The credential links are omitted from here, but you can find them on my LinkedIn page\./);
+  assert.match(panel, /Each name opens the official description of the credential\./);
   assert.doesNotMatch(panel, /href="https?:\/\/(www\.)?linkedin\.com/);
 });
 
@@ -290,7 +290,7 @@ test('robots.txt and llms.txt ship with the site', () => {
 
   const llms = readFileSync(join(DIST, 'llms.txt'), 'utf8');
   assert.match(llms, /^# @JoeOfSomeTrades$/m);
-  for (const route of ['#about', '#certs', '#radio', '#portfolio', '#game', '#audio']) {
+  for (const route of ['#about', '#certs', '#radio', '#portfolio', '#game', '#audio', '#homelab']) {
     assert.ok(llms.includes(route), `llms.txt is missing ${route}`);
   }
 });
@@ -670,14 +670,16 @@ test('every tile and every connection carries the records the drawing reads', ()
   assert.match(html, /data-wire-id="oculink-cable"[^>]*data-wire-from-group="30"[^>]*data-wire-to-group="20"/);
 });
 
-test('the homelab figure holds one wire layer, one status line, and the approved copy', () => {
+test('the homelab figure holds one wire layer, one live region, and the approved copy', () => {
   const html = readIndex();
   // The inlined client script names these attributes too, so each count asks
   // for the element, not for the bare word.
   assert.equal((html.match(/<p[^>]*data-homelab-status/g) || []).length, 1);
   assert.equal((html.match(/<div[^>]*data-homelab-figure/g) || []).length, 1);
   assert.equal((html.match(/<svg[^>]*data-homelab-wires[^>]*aria-hidden="true"[^>]*>/g) || []).length, 1);
-  assert.match(html, /role="status"[^>]*data-homelab-status/, 'the status line announces politely');
+  // The region carries one message only, a failed figure. The level heading does
+  // the announcing, so the region is visually hidden and says nothing else.
+  assert.match(html, /class="visually-hidden"[^>]*role="status"[^>]*data-homelab-status/, 'the failed figure message is announced politely');
   assert.match(html, />HOMELAB</);
   assert.match(html, /the gear on and around my desk, and how it connects/);
   assert.match(html, /Three groups: human interface devices, system interface devices, and system components\./);
@@ -1427,6 +1429,10 @@ test('a hairline divides the tabs and the sub-tabs', () => {
   // The line is a pseudo element, so it costs no gap of its own: it sits at the
   // halfway point of the gap, and the mobile gap gets its own offset.
   assert.match(html, /\.tab-bar\[[^\]]*\] a\[[^\]]*\]?:not\(:last-of-type\):after\{[^}]*background:var\(--border\)/);
+  // The Projects tab is a button, so it cannot use :last-of-type beside a
+  // link. It names its own hairline, and the rule has to reach the page.
+  assert.match(html, /\.tab-bar\[[^\]]*\] button\[[^\]]*\]:after[^{]*\{[^}]*background:var\(--border\)/,
+    'the button tab draws the same hairline, not a rule without its colour');
   assert.match(html, /\.sub-tabs\[[^\]]*\] a\[[^\]]*\]?:not\(:last-of-type\):after\{[^}]*background:var\(--border\)/);
   assert.match(html, /:not\(:last-of-type\):after\{[^}]*right:-1\.0625rem\}/, 'the desktop tab line sits at half the gap');
   assert.match(html, /:not\(:last-of-type\):after\{right:-\.65625rem\}/, 'the mobile tab line and the sub-tab line sit at half the narrow gap');

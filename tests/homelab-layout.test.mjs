@@ -582,3 +582,20 @@ test('the corridor order keeps the crossings down without adding a corridor', ()
   assert.equal(split.corridors, 1, 'the split fixture shares one corridor');
   assert.equal(crossings(split), 0, 'the split fixture draws no crossing');
 });
+
+test('a weight of zero or less never makes the share divide by zero', () => {
+  const odd = [node('a', 'A', -1), node('b', 'B', 1)];
+  const out = layoutLevel(level(odd, [wire('w', 'Cable', 'Cable', 'a', 'b', 'A', 'B', 10, 10)]), { width: 1200 });
+
+  // Every number the page writes as a custom property has to be a real one. A
+  // NaN width is dropped by CSS and the tile lands on top of its neighbour.
+  for (const tile of out.tiles) {
+    assert.ok(Number.isFinite(tile.width) && tile.width > 0, `${tile.id} has a real width`);
+    assert.ok(Number.isFinite(tile.x), `${tile.id} has a real left`);
+  }
+  for (const part of out.parts) {
+    for (const value of [part.x1, part.y1, part.x2, part.y2]) {
+      assert.ok(Number.isFinite(value), 'every segment coordinate is a real number');
+    }
+  }
+});

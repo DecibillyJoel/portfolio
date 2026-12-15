@@ -139,10 +139,13 @@ export function initProjects(root = document) {
 
   function show(id) {
     const activePanel = panels.find((panel) => panel.dataset.project === id);
-    if (activePanel) currentId = id;
+    // A project with no panel leaves the view as it is. Hiding every panel would
+    // show an empty frame under a selected sub-tab.
+    if (!activePanel) return;
+    currentId = id;
     // A project with no embed of its own leaves the mounted embed alone, so
     // the radio keeps playing and the game keeps its state.
-    const spareEmbeds = Boolean(activePanel) && !hasEmbed(activePanel);
+    const spareEmbeds = !hasEmbed(activePanel);
     for (const panel of panels) {
       const active = panel.dataset.project === id;
       panel.hidden = !active;
@@ -175,5 +178,5 @@ export function initProjects(root = document) {
   syncBadge();
   syncEmbedFocus();
 
-  return { show, syncBadge, showBar, toggleBar, defaultId, current: () => currentId };
+  return { show, showBar, toggleBar, defaultId, current: () => currentId };
 }

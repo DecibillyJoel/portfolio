@@ -19,7 +19,9 @@ export function initScrollFocus(root = document) {
         (overflowY === 'auto' || overflowY === 'scroll') &&
         region.scrollHeight - region.clientHeight > SCROLL_SLACK;
       if (scrolls) region.setAttribute('tabindex', '0');
-      else region.removeAttribute('tabindex');
+      // Taking the stop away from the element that holds focus drops the
+      // keyboard user on the body, so it waits until focus has moved on.
+      else if (document.activeElement !== region) region.removeAttribute('tabindex');
     }
   }
 

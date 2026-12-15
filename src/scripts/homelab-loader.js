@@ -20,7 +20,6 @@ export function initHomelabView(root = document) {
       ? levels.find((level) => level.dataset.levelHashes?.split(' ').includes(address))
       : undefined;
 
-  let current = { level: null };
   let pending = null;
   let drawing = null;
   let figureFailed = false;
@@ -35,7 +34,7 @@ export function initHomelabView(root = document) {
     // opens, so a visitor who never opens the homelab never downloads it. There
     // is no width test: the layout is a style rule, and a window changes size.
     if (pending) return;
-    if (status) status.textContent = 'Loading the figure.';
+    figureFailed = false;
     pending = import('./homelab.js')
       .then((figure) => {
         drawing = figure.initHomelabFigure(host);
@@ -43,6 +42,9 @@ export function initHomelabView(root = document) {
       .then(() => announce())
       .catch(() => {
         figureFailed = true;
+        // The next visit tries again. A rejected chain would otherwise hold the
+        // failure for the life of the page.
+        pending = null;
         announce();
       });
   }
@@ -57,7 +59,6 @@ export function initHomelabView(root = document) {
     );
     for (const other of levels) other.hidden = other !== level;
     if (reclaimed) level.querySelector('[data-level-heading]')?.focus();
-    current = { level };
     announce();
     loadFigure();
     // The figure draws the level that is on screen, so a level change is a

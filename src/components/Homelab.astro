@@ -28,8 +28,13 @@ const groupOf = (id) => groupOrder[id] ?? '';
 // A device level draws the device itself as its first tile, ahead of its
 // connection boxes. Every other level draws the nodes it holds.
 const tilesFor = (level) => (level.kind === 'device' ? [level.node] : level.nodes);
-const kindFor = (level, node) =>
-  (level.kind === 'root' ? count(node.nodes.length, 'device', 'devices') : node.kind).toUpperCase();
+// A tile names its kind under its name. When the kind is the name again, such as
+// a Mouse tile under a Mouse level, the second line adds nothing, so it goes.
+const kindFor = (level, node) => {
+  if (level.kind === 'root') return count(node.nodes.length, 'device', 'devices').toUpperCase();
+  const kind = node.kind.toUpperCase();
+  return kind === node.name.toUpperCase() ? '' : kind;
+};
 // Not every connection carries a cable. A card in a dock slot says so.
 const WIRE_TYPES = {
   cable: 'Cable',
@@ -63,7 +68,6 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
           data-homelab-level
           data-level-kind={level.kind}
           data-level-id={level.id ?? undefined}
-          data-level-name={level.heading}
           data-level-hashes={level.hashes.join(' ')}
           hidden={level.kind !== 'root'}
         >
@@ -192,7 +196,6 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
        purpose. Without it the figure measures the width of its own text. */
     width: 100%;
   }
-
 
   .homelab-figure {
     position: relative;

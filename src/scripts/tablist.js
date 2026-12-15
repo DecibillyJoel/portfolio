@@ -15,6 +15,9 @@ export function initTablistKeys(list, items) {
     const current = items.indexOf(document.activeElement);
     if (current === -1) return;
 
+    // A modified arrow belongs to the browser or the system, not to this list.
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+
     let next;
     if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = items.length - 1;

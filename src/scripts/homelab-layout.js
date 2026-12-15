@@ -83,14 +83,15 @@ function chanCounts(id, boxCount, departLeft, departRight) {
 // room for that comes off the columns that have slack.
 function columnWidths(nodes, need, width) {
   const free = width - 2 * LAYOUT.pageInset - LAYOUT.gap * (nodes.length - 1);
-  const base = nodes.map(
-    (node) => LAYOUT.floorWidth + (node.weight - 1) * LAYOUT.step,
-  );
+  // A weight below one would make the share below divide by zero, so every
+  // weight is at least one here, whatever the record says.
+  const weights = nodes.map((node) => Math.max(1, Number(node.weight) || 1));
+  const base = weights.map((weight) => LAYOUT.floorWidth + (weight - 1) * LAYOUT.step);
   const total = sum(base);
-  const weightTotal = sum(nodes.map((node) => node.weight));
+  const weightTotal = sum(weights);
   let out = total <= free
     ? base.map(
-      (one, i) => one + ((free - total) * nodes[i].weight) / weightTotal,
+      (one, i) => one + ((free - total) * weights[i]) / weightTotal,
     )
     : base.map((one) => (one * free) / total);
 

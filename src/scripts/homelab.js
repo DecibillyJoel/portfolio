@@ -174,6 +174,9 @@ export function initHomelabFigure(root = document) {
     // before the module answer is written into the page.
     host.removeAttribute('data-figure');
     const width = host.getBoundingClientRect().width;
+    // A hidden panel measures zero. Laying out at that width would write a
+    // figure for a space nobody can see.
+    if (width === 0) return [];
     const records = readLevel(level, list, names);
     // The module owns the tile floor. Its default is one tile row, so the
     // boxes sit below the tile band and the pins hold.
