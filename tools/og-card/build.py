@@ -9,7 +9,8 @@ The card is 1200 by 630 pixels. It carries the avatar, the handle, the site
 address, and a two line tagline.
 
 `avatar.png` beside this script holds the 158 by 158 avatar tile. Replace that
-file when the avatar art changes.
+file when the avatar art changes. Its transparency is kept, so a transparent
+tile lets the card background show through the frame.
 
 ImageMagick draws the text, so the glyphs match the card that ships in the
 repo. Each run lands by its ink box, which keeps a run centred when a word
@@ -135,7 +136,11 @@ def main() -> None:
     draw = ImageDraw.Draw(card)
     draw.rectangle(RULE_BOX, outline=RULE, width=RULE_WIDTH)
     draw.rectangle(FRAME_BOX, outline=RULE, width=FRAME_WIDTH)
-    card.paste(Image.open(AVATAR).convert("RGB"), AVATAR_AT)
+    # The avatar keeps its own transparency, so the card background shows through
+    # inside the frame rather than a tile of another colour. A tile that is fully
+    # opaque looks the same either way.
+    avatar = Image.open(AVATAR).convert("RGBA")
+    card.paste(avatar, AVATAR_AT, avatar.getchannel("A"))
 
     with tempfile.TemporaryDirectory() as work:
         scratch = Path(work)
