@@ -10,5 +10,4 @@ carries: Analogue audio
 order: 25
 ---
 
-An XLR cable carries the microphone signal to the first preamp, which supplies
-the phantom power.
+An XLR cable carries the microphone signal to the first preamp of the interface.

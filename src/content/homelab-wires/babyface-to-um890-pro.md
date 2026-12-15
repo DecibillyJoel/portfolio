@@ -5,11 +5,11 @@ from:
   port: USB-B
 to:
   device: um890-pro
-  port: USB-A
+  port: USB-C
 carries: USB 2.0
 order: 20
 ---
 
 One cable supplies power to the interface and carries all of its audio channels
 twice over. A USB-A to USB-C adapter joins it to the mini PC, so the interface
-end is USB-B and the computer end is USB-A.
+end is USB-B and the computer end is USB-C.

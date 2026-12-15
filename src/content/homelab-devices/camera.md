@@ -9,7 +9,6 @@ specs:
   - 2K at 30 frames per second
   - Three fields of view, 65, 78 and 95 degrees
   - Two microphones
-  - The system also lists it as a sound card
 order: 25
 ---
 

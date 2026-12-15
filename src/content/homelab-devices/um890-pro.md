@@ -2,7 +2,7 @@
 name: UM890 Pro
 group: system-components
 kind: Mini PC
-role: My main machine. Every other item on this page connects to it.
+role: My main machine. Every other item on this page serves it or reaches the desk through it.
 model: Minisforum UM890 Pro
 link: https://store.minisforum.com/products/minisforum-um890-pro
 specs:
@@ -12,6 +12,7 @@ specs:
   - 2 M.2 2280 slots, PCIe 4.0, one holds the system drive
   - 1 OCuLink port, 2 USB4 ports, 4 USB 3.2 Gen 2 Type-A ports
   - 2 2.5 GbE ports, 1 HDMI port, 1 DisplayPort, 1 headphone jack
+  - 1 DC input for the external supply
 weight: 3
 order: 10
 ---

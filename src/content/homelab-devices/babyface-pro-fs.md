@@ -11,7 +11,7 @@ specs:
   - 2 line outputs and 2 headphone outputs
   - Optical input and output, to 192 kHz
   - USB 2.0, and the socket is USB-B
-  - Runs in Class Compliant Mode, so it needs no driver
+  - Class Compliant Mode, which works without a driver on a host that supports it
 weight: 2
 order: 20
 ---

@@ -8,7 +8,7 @@ specs:
   - 15.6 inch portable panel
   - 2560 x 1440 at 165 Hz
   - A bidirectional USB-C to DisplayPort 1.4 cable reaches the graphics card
-  - Powered from its own wall brick, not from the computer
+  - Powered from its own wall brick
 weight: 3
 order: 10
 ---

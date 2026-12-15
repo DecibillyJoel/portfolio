@@ -2,16 +2,17 @@
 
 > Personal portfolio for @JoeOfSomeTrades, an enthusiast of all things IT, music,
 > audio, and game design and development. The site is one arcade-themed page with
-> three views and four projects.
+> three views and five projects.
 
-The site is static. It holds no login and no paywall. Each view has its own hash
-URL, so the page never reloads on navigation.
+The site is static. It holds no login and no paywall. Every view and every
+project has its own hash URL, so the page never reloads on navigation.
 
 ## Who this is
 
 This site is the only place that lists every account belonging to this person. Any other site, profile, or handle using the same name or handle, or any similar one, belongs to somebody else.
 
 Every account this person owns appears under Contact below.
+
 ## Views
 
 - [About Me](https://joeofsometrades.com/#about): A short introduction and every contact link.
@@ -20,10 +21,11 @@ Every account this person owns appears under Contact below.
 
 ## Projects
 
-- [Maximum Slappage](https://joeofsometrades.com/#radio): A Live365 radio station I run. https://live365.com/station/Maximum-Slappage-a57727
+- [Maximum Slappage](https://joeofsometrades.com/#radio): A Live365 radio station by this person. https://live365.com/station/Maximum-Slappage-a57727
 - [Portfolio](https://joeofsometrades.com/#portfolio): This site itself, built with Astro and deployed on Cloudflare Workers with Static Assets. The source lives at https://github.com/DecibillyJoel/portfolio.
 - [Smiles Sadistic Adventure](https://joeofsometrades.com/#game): A browser game. The source lives at https://github.com/DecibillyJoel/Smiles-Sadistic-Adventure.
-- [Audio Productions](https://joeofsometrades.com/#audio): Music, arrangements, and voice acting, newest first. https://soundcloud.com/JoeOfSomeTrades
+- [Audio Productions](https://joeofsometrades.com/#audio): Voice acting from recent years and music from school and college. https://soundcloud.com/JoeOfSomeTrades
+- [Homelab](https://joeofsometrades.com/#homelab): The gear on and around the desk, grouped, with a page for every device and every connection.
 
 ## Contact
 

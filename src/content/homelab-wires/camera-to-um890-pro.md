@@ -10,5 +10,4 @@ carries: USB 2.0
 order: 60
 ---
 
-The camera has a fixed cable. It reaches the mini PC through the same internal
-hub as the Wbacon enclosure.
+The camera has a fixed cable. It reaches the mini PC on that cable alone.
