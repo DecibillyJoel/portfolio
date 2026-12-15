@@ -17,46 +17,44 @@ export const wideQuery = `(min-width: ${wideMin}px)`;
 // measured in the browser on the tightest view: the game view, with a tab
 // selected so its prompt is in the tab list, and the widest badge.
 //
-// The parts measure, above the mobile breakpoint:
+// The parts measure, below the mobile breakpoint:
 //
-//   handle 249, divider 1, tabs 251 with a prompt, pair 174, gap 16,
+//   handle 233, divider 1, tabs 251 with a prompt, pair 174, gap 16,
 //   header padding 32
 //
-//   all four on one row  249 + 16 + 1 + 16 + 251 + 16 + 174 + 32 = 755
+//   all four on one row  233 + 16 + 1 + 16 + 251 + 16 + 174 + 32 = 739
 //
-// Flex wraps greedily, so the row holds a little above that sum: all four parts
-// share a row at 757 and the status drops to its own row at 756.
+// The row needs that sum plus one pixel to hold, so all four parts share a row
+// at 741 and one part gives way at 740 and below. The tab list gives way first,
+// because a narrower status row would push the pair down instead.
 //
 // Below that the header stacks. Each number below is the narrowest width at
 // which a control is still SHOWN, and at that width the control has already
 // wrapped to a row of its own:
 //
-//   the badge is still shown at 472 and hidden at 471 and below.
-//   the toggle is still shown at 340 and hidden at 339 and below.
+//   the badge is still shown at 456 and hidden at 455 and below.
+//   the toggle is still shown at 324 and hidden at 323 and below.
 //
 // A control hides at the width where it would otherwise DROP to a line of its
 // own. A dropped control makes the header three rows tall, and one small box on
 // a line of its own is not worth a whole row. The fit is the control's natural
-// width beside the handle column, plus the gap and the header padding, measured
-// below the mobile breakpoint, where these two controls give way:
+// width beside the handle column, plus the gap and the header padding:
 //
-//   the status pair is 174 px wide and the handle column is 249 px, so
-//   249 + 16 + 174 + 32 = 471.
+//   the status pair is 174 px wide and the handle column is 233 px, so
+//   233 + 16 + 174 + 32 = 455.
 //
-//   the toggle alone is 42 px wide and the handle column is 249 px, so
-//   249 + 16 + 42 + 32 = 339.
+//   the toggle alone is 42 px wide and the handle column is 233 px, so
+//   233 + 16 + 42 + 32 = 323.
 //
-// The handle column is 249 px because the mark is 3.5rem (56 px) here. The mark
-// grew from 40 px to 56 px, which moved the column by 16 px and moved both
-// control boundaries with it. Above the mobile breakpoint the mark is 64 px and
-// the column is 281 px, but the header is never that narrow up there, so the
-// two controls give way in the mobile layout only.
+// The handle column is 233 px because the mark is 2.8125rem (45 px) below the
+// mobile breakpoint. A larger mark widens the column, and every boundary above
+// moves with it.
 //
 // The stylesheet writes each one as a literal, as it does for the mobile
 // breakpoint above, and the tests compare every copy against these values.
-export const tabsInlineMin = 757;
-export const pairRowMin = 472;
-export const toggleInlineMin = 340;
+export const tabsInlineMin = 741;
+export const pairRowMin = 456;
+export const toggleInlineMin = 324;
 
 // One pixel below each threshold: the width at which that part gives way.
 export const tabsWrapMax = tabsInlineMin - 1;

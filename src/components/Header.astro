@@ -161,7 +161,7 @@ const about = views.find((view) => view.landing);
      on one row. They keep a row of their own below that. The hairline between
      the handle column and the tab list goes with them, since a hairline between
      two stacked rows reads as noise. */
-  @media (max-width: 756px) {
+  @media (max-width: 740px) {
     :global(.tab-bar) { order: 9; flex: 1 1 100%; }
     .divider { display: none; }
   }
@@ -171,7 +171,7 @@ const about = views.find((view) => view.landing);
      small box. Below the mobile breakpoint the status pair is 174 px wide and
      the handle column is 249 px, so the two stop sharing a row below 472. The
      toggle stays. */
-  @media (max-width: 471px) {
+  @media (max-width: 455px) {
     .on-air { display: none; }
   }
 
@@ -179,7 +179,7 @@ const about = views.find((view) => view.landing);
      header keeps only the handle and the tabs. The toggle alone is 42 px wide
      and the handle column is 249 px here, so they stop sharing a row below
      340. The badge above is gone at this width already. */
-  @media (max-width: 339px) {
+  @media (max-width: 323px) {
     .status { display: none; }
   }
 </style>
