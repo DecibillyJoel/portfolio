@@ -137,9 +137,12 @@ test('Certifications lists four credentials with dates and official pages', () =
     assert.ok(panel.includes(`href="${href}"`), `missing page ${href}`);
   }
   assert.equal((panel.match(/<h3[\s>]/g) || []).length, 4);
-  // Each credential is itself the link, so the page links only to the issuer.
+  // A name opens the description of the certification. The certificate itself
+  // carries the owner's name, so the site sends the reader to LinkedIn for it.
   assert.match(panel, /These are all the certifications I've earned so far\./);
-  assert.match(panel, /Each name opens the official description of the credential\./);
+  assert.match(panel, /Each name opens the official description of the certification\./);
+  assert.match(panel, /The certificates themselves are not published here, because they carry my name\./);
+  assert.match(panel, /They are on my LinkedIn page/);
   assert.doesNotMatch(panel, /href="https?:\/\/(www\.)?linkedin\.com/);
 });
 
