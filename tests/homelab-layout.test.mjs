@@ -398,48 +398,81 @@ const SPLIT_WIRES = [
   wire('w-right', 'Cable right', 'Cable', 'hub', 'far-b', 'Hub', 'Far B', 30, 10),
 ];
 
-// One column that stacks two boxes, with one arrival that takes a channel on
-// the left margin of the column. The right side of the column crosses no purple
-// line, and the left side crosses three, so the right side wins.
+// One column that stacks two boxes. Both leave toward a peer whose group sits
+// after the owner's, so both travel right.
 const STACK_RIGHT = [node('alpha', 'Alpha', 5), node('beta', 'Beta', 1)];
 const STACK_WIRES = [
   wire('w-a', 'Cable A', 'Cable', 'alpha', 'far', 'Alpha', 'Far', 10, 20),
   wire('w-b', 'Cable B', 'Cable', 'alpha', 'far2', 'Alpha', 'Far 2', 10, 20),
   wire('w-back', 'Back cable', 'Cable', 'beta', 'alpha', 'Beta', 'Alpha', 10, 10),
 ];
-// The same level with the columns the other way round. The arrival now takes a
-// channel on the right margin, so the left side crosses nothing.
-const STACK_LEFT = [STACK_RIGHT[1], STACK_RIGHT[0]];
+// The same two boxes, both leaving toward a peer whose group sits before the
+// owner's, so both travel left.
+const STACK_WIRES_LEFT = [
+  wire('w-a', 'Cable A', 'Cable', 'alpha', 'far', 'Alpha', 'Far', 30, 10),
+  wire('w-b', 'Cable B', 'Cable', 'alpha', 'far2', 'Alpha', 'Far 2', 30, 10),
+  wire('w-back', 'Back cable', 'Cable', 'beta', 'alpha', 'Beta', 'Alpha', 10, 10),
+];
+// One box leaves each way, so the column has no free side.
+const STACK_WIRES_BOTH = [
+  wire('w-a', 'Cable A', 'Cable', 'alpha', 'far', 'Alpha', 'Far', 30, 10),
+  wire('w-b', 'Cable B', 'Cable', 'alpha', 'far2', 'Alpha', 'Far 2', 10, 20),
+  wire('w-back', 'Back cable', 'Cable', 'beta', 'alpha', 'Beta', 'Alpha', 10, 10),
+];
 
-test('a stacked column runs its port line on the right when that crosses less', () => {
+const portOf = (out, id) => out.parts.find((part) => part.part === 'port' && part.wire === id);
+const tapOf = (out, id) => out.parts.find((part) => part.part === 'tap' && part.wire === id);
+const inArrowOf = (out, id) => out.arrows.find((one) => one.part === 'arrow-in' && one.wire === id);
+
+test('a stacked column whose boxes leave right runs its port line down its left', () => {
   const out = layoutLevel(level(STACK_RIGHT, STACK_WIRES), { width: 300 });
+  const tile = out.tiles.find((one) => one.id === 'alpha');
   const box = out.boxes.find((one) => one.id === 'w-a');
-  const port = out.parts.find((part) => part.part === 'port' && part.wire === 'w-a');
-  const tap = out.parts.find((part) => part.part === 'tap' && part.wire === 'w-a');
-  const arrow = out.arrows.find((one) => one.part === 'arrow-in' && one.wire === 'w-a');
+  const port = portOf(out, 'w-a');
+  const tap = tapOf(out, 'w-a');
+  const arrow = inArrowOf(out, 'w-a');
 
-  assert.equal(port.x1, 168, 'the port line runs down the right margin of its column');
-  assert.equal(port.x1, box.x + box.width + 26, 'it keeps the bus gap off the box edge');
+  assert.equal(port.x1, tile.x + LAYOUT.bus, 'the port line takes the left margin');
+  assert.equal(tap.x1, port.x1, 'the tap leaves the port line');
+  assert.equal(tap.x2, box.x - LAYOUT.arrowIn, 'it stops one arrow short');
+  assert.equal(arrow.tip.x, box.x, 'the arrow lands on the left edge');
+  assert.equal(arrow.dir, 'right', 'the arrow points into the box');
+});
+
+test('a stacked column whose boxes leave left runs its port line down its right', () => {
+  const out = layoutLevel(level(STACK_RIGHT, STACK_WIRES_LEFT), { width: 300 });
+  const tile = out.tiles.find((one) => one.id === 'alpha');
+  const box = out.boxes.find((one) => one.id === 'w-a');
+  const port = portOf(out, 'w-a');
+  const tap = tapOf(out, 'w-a');
+  const arrow = inArrowOf(out, 'w-a');
+
+  assert.equal(port.x1, tile.x + tile.width - LAYOUT.bus, 'the port line takes the right margin');
   assert.equal(tap.x1, port.x1, 'the tap leaves the port line');
   assert.equal(tap.x2, box.x + box.width + LAYOUT.arrowIn, 'it stops one arrow short');
   assert.equal(arrow.tip.x, box.x + box.width, 'the arrow lands on the right edge');
   assert.equal(arrow.dir, 'left', 'the arrow points into the box');
 });
 
-test('a stacked column keeps its port line on the left when the right crosses more', () => {
-  const out = layoutLevel(level(STACK_LEFT, STACK_WIRES), { width: 300 });
+test('a stacked column with a box each way still puts its port line on a margin', () => {
+  const out = layoutLevel(level(STACK_RIGHT, STACK_WIRES_BOTH), { width: 300 });
   const tile = out.tiles.find((one) => one.id === 'alpha');
-  const box = out.boxes.find((one) => one.id === 'w-a');
-  const port = out.parts.find((part) => part.part === 'port' && part.wire === 'w-a');
-  const tap = out.parts.find((part) => part.part === 'tap' && part.wire === 'w-a');
-  const arrow = out.arrows.find((one) => one.part === 'arrow-in' && one.wire === 'w-a');
+  const port = portOf(out, 'w-a');
+  const margins = [tile.x + LAYOUT.bus, tile.x + tile.width - LAYOUT.bus];
 
-  assert.equal(port.x1, 178, 'the port line stays on the left margin of its column');
-  assert.equal(port.x1, tile.x + LAYOUT.bus);
-  assert.equal(tap.x1, port.x1, 'the tap leaves the port line');
-  assert.equal(tap.x2, box.x - LAYOUT.arrowIn, 'it stops one arrow short');
-  assert.equal(arrow.tip.x, box.x, 'the arrow lands on the left edge');
-  assert.equal(arrow.dir, 'right', 'the arrow points into the box');
+  // Neither side is free here, so the count decides. Either margin is valid, so
+  // the test pins that it lands on one of them and that every arrow still points
+  // into its own box.
+  assert.ok(margins.includes(port.x1), 'the port line sits on one margin of its column');
+  for (const id of ['w-a', 'w-b']) {
+    const box = out.boxes.find((one) => one.id === id);
+    const arrow = inArrowOf(out, id);
+    const fromLeft = arrow.tip.x === box.x;
+    const fromRight = arrow.tip.x === box.x + box.width;
+    assert.ok(fromLeft || fromRight, `${id} takes its arrow on an edge`);
+    assert.equal(arrow.dir, fromLeft ? 'right' : 'left', `${id} arrow points inward`);
+    assert.equal(tapOf(out, id).x1, port.x1, `${id} taps its own port line`);
+  }
 });
 
 // Every horizontal segment this connection draws.

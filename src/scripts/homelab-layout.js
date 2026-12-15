@@ -141,7 +141,12 @@ function columns(nodes, boxCount, departLeft, departRight, arrivalLeft, arrivalR
     const il = x0 + (lone ? pad : ls);
     const ir = x0 + s - (lone ? pad : rs);
     const mid = roundPixel(x0 + s / 2);
+    // Two halves earn their keep only when boxes run through both of them. A
+    // column whose boxes all travel one way would leave the other half empty, so
+    // its boxes take the whole width instead and the labels stop wrapping.
+    const bothWays = (departLeft.get(id) || 0) > 0 && (departRight.get(id) || 0) > 0;
     const split = !lone
+      && bothWays
       && (mid - LAYOUT.gutter / 2 - il) >= LAYOUT.minHalf
       && (ir - (mid + LAYOUT.gutter / 2)) >= LAYOUT.minHalf;
     cols.set(id, {
@@ -664,8 +669,9 @@ function layoutBuild(level, frame, place) {
     }
   }
   // A column that stacks its boxes may run its port line down either side of
-  // its inner width. The left side is the one drawn today, so it holds every
-  // tie, and the side that crosses fewer runs wins.
+  // its inner width. The entry takes the side the exits do not use, so the green
+  // line and the purple ones never crowd one margin. A column whose boxes leave
+  // both ways has no free side, so there the side that crosses fewer runs wins.
   const stacks = new Map();
   for (const job of jobs) {
     if (job.centre || job.half !== 'full') continue;
@@ -674,13 +680,22 @@ function layoutBuild(level, frame, place) {
   }
   for (const column of stacks.values()) {
     const c = cols.get(column[0].owner);
-    let keep = c.busLeft;
-    let fewest = Infinity;
-    for (const bus of [c.busLeft, c.x + c.width - LAYOUT.bus]) {
-      const cross = countEntryCrossings(entryLines(column, bus), drawn);
-      if (cross < fewest) {
-        fewest = cross;
-        keep = bus;
+    const left = c.busLeft;
+    const right = c.x + c.width - LAYOUT.bus;
+    const leavesLeft = column.every((job) => job.left);
+    const leavesRight = column.every((job) => !job.left);
+    let keep;
+    if (leavesLeft) keep = right;
+    else if (leavesRight) keep = left;
+    else {
+      keep = left;
+      let fewest = Infinity;
+      for (const bus of [left, right]) {
+        const cross = countEntryCrossings(entryLines(column, bus), drawn);
+        if (cross < fewest) {
+          fewest = cross;
+          keep = bus;
+        }
       }
     }
     for (const job of column) job.bus = keep;
