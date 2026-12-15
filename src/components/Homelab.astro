@@ -53,7 +53,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
 ---
 
 <div class="homelab" data-homelab>
-  <p class="homelab-status" role="status" data-homelab-status></p>
+  <p class="visually-hidden" role="status" data-homelab-status></p>
   <div class="homelab-figure" data-homelab-figure>
     <svg class="homelab-wires" data-homelab-wires aria-hidden="true"></svg>
     <div class="homelab-levels">
@@ -109,19 +109,19 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
             <div class="homelab-detail" data-homelab-detail>
               <dl class="homelab-facts">
                 {level.kind === 'device' && (
-                  <>
+                  <div class="fact">
                     <dt>WHAT IT DOES</dt>
                     <dd>{level.node.role}</dd>
-                  </>
+                  </div>
                 )}
                 {level.kind === 'device' && level.node.model && (
-                  <>
+                  <div class="fact">
                     <dt>MODEL</dt>
                     <dd>{level.node.model}</dd>
-                  </>
+                  </div>
                 )}
                 {level.kind === 'device' && level.node.link && (
-                  <>
+                  <div class="fact">
                     <dt>LINK</dt>
                     <dd>
                       <a
@@ -131,14 +131,22 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
                         rel="noopener"
                       >{linkHost(level.node.link)}<span class="arrow" aria-hidden="true">↗</span><span class="visually-hidden"> — opens in a new tab</span></a>
                     </dd>
-                  </>
+                  </div>
                 )}
                 {level.kind === 'wire' && (
-                  <>
+                  <div class="fact">
                     <dt>TYPE</dt>
                     <dd>{wireType(level.node.kind)}</dd>
+                  </div>
+                )}
+                {level.kind === 'wire' && (
+                  <div class="fact">
                     <dt>CARRIES</dt>
                     <dd>{level.node.carries}</dd>
+                  </div>
+                )}
+                {level.kind === 'wire' && (
+                  <div class="fact">
                     <dt>ENDS AT</dt>
                     <dd class="homelab-links">
                       <span class="homelab-end">
@@ -150,7 +158,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
                         <span class="homelab-port">{level.node.to.port}</span>
                       </span>
                     </dd>
-                  </>
+                  </div>
                 )}
               </dl>
               {level.kind === 'device' && level.node.specs.length > 0 && (
@@ -185,11 +193,6 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
     width: 100%;
   }
 
-  .homelab-status {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.875rem;
-  }
 
   .homelab-figure {
     position: relative;
@@ -271,11 +274,31 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
     overflow-wrap: anywhere;
   }
 
+  /* One centred line of properties. A middle dot separates one property from
+     the next, so TYPE, CARRIES and ENDS AT read as three things rather than one
+     run of words. */
   .homelab-facts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.5rem;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.25rem 0;
     margin: 0;
+    text-align: center;
+  }
+
+  .fact {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  /* The dot sits at the end of a property, not the start of the next one, so a
+     wrapped line never opens with a separator. */
+  .fact:not(:last-child)::after {
+    content: '\00b7';
+    margin: 0 0.625rem;
+    color: var(--muted);
   }
 
   .homelab-facts dt {
@@ -284,14 +307,29 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
   }
 
   .homelab-facts dd {
-    margin: 0 0.75rem 0 0;
+    margin: 0;
     font-size: 1rem;
   }
 
+  /* The two ends of a connection are one property with two parts, so they take a
+     smaller separator than the one between properties. */
   .homelab-links {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    align-items: baseline;
+    gap: 0.25rem;
+  }
+
+  .homelab-end + .homelab-end::before {
+    content: '/';
+    margin: 0 0.375rem;
+    color: var(--muted);
+  }
+
+  /* A visited link keeps the colour of an unvisited one, so a visited endpoint
+     does not read as a different kind of thing. */
+  .homelab a {
+    color: var(--green);
   }
 
   .homelab-end {

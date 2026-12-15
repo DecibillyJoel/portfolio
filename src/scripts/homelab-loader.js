@@ -1,31 +1,10 @@
 // The homelab figure holds every level in the document and shows one at a time.
-// This script owns that switch and the status line. It holds the one dynamic
+// This script owns that switch. It holds the one dynamic
 // import, which is why it leaves the document and the rest does not.
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-// The status line reads the level itself, so it can never disagree with what is
-// on screen, and the count is announced the moment the level changes.
-function report(level) {
-  // The heading is upper case on screen and the status line is prose, so the
-  // name is read from the record instead.
-  const heading =
-    level.dataset.levelName ?? level.querySelector('[data-level-heading]')?.textContent ?? '';
-  const nodes = level.querySelectorAll('[data-node-id]').length;
-  const wires = level.querySelectorAll('[data-wire-id]').length;
-  const kind = level.dataset.levelKind;
-  if (kind === 'group') return `${heading}, ${plural(nodes, 'device', 'devices')}.`;
-  if (kind === 'device') {
-    // A device page draws its own tile and its connection rows. A device with
-    // no connection says its name alone.
-    return wires === 0 ? `${heading}.` : `${heading}, ${plural(wires, 'connection', 'connections')}.`;
-  }
-  // A connection names itself alone. Its two endpoints are the tiles beside it,
-  // so counting them tells the reader nothing.
-  if (kind === 'wire') return `${heading}.`;
-  return `${plural(nodes, 'group', 'groups')}.`;
-}
-
+// The level heading already announces which level a visitor landed on, and it
+// holds focus. The live region keeps one message: the drawing failed to load and
+// the list still works. Nothing else needs saying twice.
 export function initHomelabView(root = document) {
   const host = root.querySelector('[data-homelab]');
   if (!host) return null;
@@ -47,12 +26,8 @@ export function initHomelabView(root = document) {
   let figureFailed = false;
 
   function announce() {
-    if (!status || !current.level) return;
-    if (figureFailed) {
-      status.textContent = 'The figure did not load. The list still works.';
-      return;
-    }
-    status.textContent = report(current.level);
+    if (!status) return;
+    status.textContent = figureFailed ? 'The figure did not load. The list still works.' : '';
   }
 
   function loadFigure() {

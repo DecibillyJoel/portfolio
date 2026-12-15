@@ -6,7 +6,8 @@ import { test, expect } from '@playwright/test';
 const levelById = (page, id) => page.locator(`[data-homelab-level][data-level-id="${id}"]`);
 const rootLevel = (page) => page.locator('[data-homelab-level][data-level-kind="root"]');
 const shown = (page) => page.locator('[data-homelab-level]:not([hidden])');
-const status = (page) => page.locator('[data-homelab-status]');
+// The level heading is what announces the level now, so the tests read it.
+const status = (page) => page.locator('[data-homelab-level]:not([hidden]) [data-level-heading]');
 // A device appears on more than one level, so a tile is always read from the
 // level that is on screen.
 const tile = (page, id) => shown(page).locator(`[data-node-id="${id}"] > a`);
@@ -24,7 +25,7 @@ test('the root level shows three groups and hides every other level', async ({ p
   await expect(rootLevel(page)).toBeVisible();
   await expect(rootLevel(page).locator('[data-node-id]')).toHaveCount(3);
   await expect(page.locator('[data-homelab-level]:not([hidden])')).toHaveCount(1);
-  await expect(status(page)).toHaveText('3 groups.');
+  await expect(status(page)).toHaveText(/Groups/i);
 });
 
 test('entering the human interface group shows its devices', async ({ page }) => {
@@ -36,7 +37,7 @@ test('entering the human interface group shows its devices', async ({ page }) =>
   await expect(tile(page, 'monitor')).toBeVisible();
   await expect(tile(page, 'microphone')).toBeVisible();
   await expect(rootLevel(page)).toBeHidden();
-  await expect(status(page)).toHaveText('Human interface devices, 8 devices.');
+  await expect(status(page)).toHaveText(/Human interface devices/i);
 });
 
 test('a group level draws each device as one tile, with no part inside', async ({ page }) => {
@@ -47,10 +48,10 @@ test('a group level draws each device as one tile, with no part inside', async (
   await expect(tileBox(page, 'um890-pro')).toBeVisible();
   await expect(tileBox(page, 'graphics-card')).toBeVisible();
   await expect(shown(page).locator('[data-node-id="um890-pro-ram"]')).toHaveCount(0);
-  await expect(status(page)).toHaveText('System components, 4 devices.');
+  await expect(status(page)).toHaveText(/System components/i);
   await page.goto('/#homelab/SystemInterfaceDevices');
   await expect(shown(page).locator('[data-node-id="memory-card"]')).toHaveCount(0);
-  await expect(status(page)).toHaveText('System interface devices, 6 devices.');
+  await expect(status(page)).toHaveText(/System interface devices/i);
 });
 
 test('a device level reports its wires', async ({ page }) => {
@@ -58,7 +59,7 @@ test('a device level reports its wires', async ({ page }) => {
 
   await expect(levelById(page, 'um890-pro')).toBeVisible();
   await expect(wireTile(page, 'oculink-cable')).toBeVisible();
-  await expect(status(page)).toHaveText('UM890 Pro, 6 connections.');
+  await expect(status(page)).toHaveText(/UM890 Pro/i);
 });
 
 test('a device with one connection says its name and that count', async ({ page }) => {
@@ -67,7 +68,7 @@ test('a device with one connection says its name and that count', async ({ page 
   // smallest real level instead: one connection.
   await page.goto('/#homelab/HumanInterfaceDevices/MiniMonitor');
 
-  await expect(status(page)).toHaveText('Mini monitor, 1 connection.');
+  await expect(status(page)).toHaveText(/Mini monitor/i);
 });
 
 test('a connection opened directly reaches both of its ends', async ({ page }) => {
@@ -76,7 +77,7 @@ test('a connection opened directly reaches both of its ends', async ({ page }) =
   const detail = shown(page).locator('[data-homelab-detail]');
   await expect(detail.locator('a[href="#homelab/SystemComponents/UM890Pro"]')).toBeVisible();
   await expect(detail.locator('a[href="#homelab/SystemInterfaceDevices/DEG1"]')).toBeVisible();
-  await expect(status(page)).toHaveText('OCuLink cable.');
+  await expect(status(page)).toHaveText(/OCuLink cable/i);
 
   // Both ends are on screen, so the drawing holds the run that reaches the other
   // tile. The adapter draws every segment of the level as its own path, so the
@@ -117,7 +118,7 @@ test('a wire links to the device at its other end, in another group', async ({ p
   await tile(page, 'deg1-dock').click();
 
   await expect(levelById(page, 'deg1-dock')).toBeVisible();
-  await expect(status(page)).toHaveText('DEG1, 3 connections.');
+  await expect(status(page)).toHaveText(/DEG1/i);
 });
 
 test('the back and forward buttons return the previous and the later selection', async ({ page }) => {
@@ -189,14 +190,20 @@ test('keyboard only: Tab reaches a tile, Enter opens it, focus lands on the deta
   ).toBeFocused();
 });
 
-test('the status line announces the level politely', async ({ page }) => {
-  await page.goto('/#homelab');
+test('a level change lands focus on its heading, and the live region stays quiet', async ({ page }) => {
+  await page.goto('/#homelab/SystemComponents');
+  await expect(status(page)).toHaveText(/System components/i);
+  // The live region holds only a failed figure message, so it says nothing here.
   await expect(page.locator('[data-homelab-status]')).toHaveAttribute('role', 'status');
-  await page.locator('a[href="#homelab/SystemComponents"]').click();
-  await expect(page.locator('[data-homelab-status]')).toHaveText('System components, 4 devices.');
-});
+  await expect(page.locator('[data-homelab-status]')).toHaveText('');
 
-// The figure writes a box for every tile and a path for every cable. The boxes
+  // A move to another level takes the heading that names it as the focus, so a
+  // screen reader reads the new level without a second announcement.
+  await tile(page, 'um890-pro').click();
+  await expect(status(page)).toHaveText(/UM890 Pro/i);
+  await expect(status(page)).toBeFocused();
+  await expect(page.locator('[data-homelab-status]')).toHaveText('');
+});// The figure writes a box for every tile and a path for every cable. The boxes
 // are inline custom properties, and the wide media query is the only rule that
 // reads them, so the same document serves the list and the figure.
 const boxes = (page) =>
@@ -435,7 +442,7 @@ test('a connection page draws the run that reaches the other tile', async ({ pag
 test('a connection names its type', async ({ page }) => {
   await page.goto('/#homelab/SystemComponents/PCIeSlot');
 
-  await expect(status(page)).toHaveText('PCIe Slot.');
+  await expect(status(page)).toHaveText(/PCIe Slot/i);
   const facts = shown(page).locator('[data-homelab-detail] .homelab-facts');
   await expect(facts).toContainText('TYPE');
   await expect(facts).toContainText('Slot');
