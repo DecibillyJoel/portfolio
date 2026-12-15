@@ -389,6 +389,40 @@ test('a device page draws its own tile above its connection boxes', async ({ pag
   expect(first.y).toBeGreaterThanOrEqual(own.y + own.height);
 });
 
+// A device page with two connections fills the width. The boxes take two
+// columns, and one green port line runs down the centre between them.
+test('a device page puts its boxes in two columns and the port line between', async ({ page }) => {
+  await page.goto('/#homelab/HumanInterfaceDevices/Mouse');
+  await expect(page.locator('[data-homelab-figure]')).toHaveAttribute('data-figure', 'positioned');
+
+  const seen = await page.evaluate(() => {
+    const level = document.querySelector('[data-homelab-level]:not([hidden])');
+    const rows = [...level.querySelectorAll('li[data-wire-id]')].map((row) => {
+      const box = row.getBoundingClientRect();
+      return { id: row.dataset.wireId, left: box.left, right: box.right, top: box.top };
+    });
+    const ports = [...document.querySelectorAll('[data-homelab-wires] path.port')].map((path) =>
+      path.getBoundingClientRect(),
+    );
+    return { rows, ports };
+  });
+
+  expect(seen.rows).toHaveLength(2);
+  const [first, second] = seen.rows;
+  // One row each side of the centre, at the same height.
+  expect(first.top).toBeCloseTo(second.top, 1);
+  expect(first.right).toBeLessThan(second.left);
+  const centre = (first.left + second.right) / 2;
+  expect(first.right).toBeLessThanOrEqual(centre);
+  expect(second.left).toBeGreaterThanOrEqual(centre);
+  // The port line sits in the gutter, so it is one vertical path.
+  expect(seen.ports).toHaveLength(1);
+  const port = seen.ports[0];
+  expect(port.right - port.left).toBeLessThan(1);
+  expect(port.left).toBeGreaterThan(first.right);
+  expect(port.left).toBeLessThan(second.left);
+});
+
 // A connection page draws the run that reaches the other tile, with an arrow
 // that points the way the run travels.
 test('a connection page draws the run that reaches the other tile', async ({ page }) => {

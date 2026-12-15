@@ -102,6 +102,102 @@ test('a level with one node gives that column the whole frame', () => {
   assert.equal(out.tiles[0].width, 1208 - 2 * LAYOUT.pageInset);
 });
 
+// One device page with two connections that both leave toward the same group.
+// The boxes must spread over two columns even so.
+const MOUSE_PAGE = [node('mouse', 'Mouse', 3)];
+const MOUSE_PAGE_WIRES = [
+  wire('cable', 'Mouse cable', 'Cable', 'mouse', 'um890-pro', 'Mouse',
+    'UM890 Pro', 20, 10),
+  wire('link', 'Receiver link', 'Cable', 'mouse', 'keyboard', 'Mouse',
+    'Keyboard', 20, 10),
+];
+
+// One device page with four connections, so the two columns hold two rows.
+const HUB_PAGE = [node('um890-pro', 'UM890 Pro', 3, 3)];
+const HUB_PAGE_WIRES = [
+  wire('w1', 'Cable 1', 'Cable', 'um890-pro', 'a', 'UM890 Pro', 'A', 30, 10),
+  wire('w2', 'Cable 2', 'Cable', 'um890-pro', 'b', 'UM890 Pro', 'B', 30, 10),
+  wire('w3', 'Cable 3', 'Cable', 'um890-pro', 'c', 'UM890 Pro', 'C', 30, 40),
+  wire('w4', 'Cable 4', 'Cable', 'um890-pro', 'd', 'UM890 Pro', 'D', 30, 40),
+];
+
+test('a device page puts its boxes in two even columns round the figure centre', () => {
+  const out = layoutLevel({ kind: 'device', nodes: MOUSE_PAGE, wires: MOUSE_PAGE_WIRES },
+    { width: 1240 });
+  const mid = 1240 / 2;
+  const [left, right] = out.boxes;
+
+  assert.equal(out.boxes.length, 2);
+  assert.equal(left.x + left.width, mid - LAYOUT.gutter / 2, 'the left column ends at the gutter');
+  assert.equal(right.x, mid + LAYOUT.gutter / 2, 'the right column starts at the gutter');
+  assert.equal(left.width, right.width, 'the two columns hold one width');
+  assert.equal(left.y, right.y, 'the two boxes share a row');
+  assert.ok(left.x < mid && right.x > mid, 'one box on each side of the centre');
+  for (const box of out.boxes) {
+    assert.ok(Number.isInteger(box.x), 'a whole pixel left edge');
+    assert.ok(Number.isInteger(box.x + box.width), 'a whole pixel right edge');
+  }
+});
+
+test('a device page runs one port line down the centre and taps each inner edge', () => {
+  const out = layoutLevel({ kind: 'device', nodes: MOUSE_PAGE, wires: MOUSE_PAGE_WIRES },
+    { width: 1240 });
+  const mid = 620;
+  const [left, right] = out.boxes;
+  const ports = out.parts.filter((part) => part.part === 'port');
+  const taps = out.parts.filter((part) => part.part === 'tap');
+  const into = (id) => out.arrows.find((arrow) => arrow.part === 'arrow-in' && arrow.wire === id);
+
+  assert.equal(ports.length, 1, 'one green port line down the figure');
+  assert.equal(ports[0].x1, mid, 'it runs down the figure centre');
+  assert.equal(ports[0].y1, out.tileFloor, 'it starts at the tile floor');
+  assert.equal(ports[0].y2, left.y + LAYOUT.tapLift, 'it ends at the deepest tap');
+
+  const leftTap = taps.find((part) => part.wire === 'cable');
+  const rightTap = taps.find((part) => part.wire === 'link');
+  assert.equal(leftTap.x1, mid, 'the left tap leaves the centre line');
+  assert.equal(leftTap.x2, 609, 'it stops one arrow short of the right edge');
+  assert.equal(rightTap.x1, mid, 'the right tap leaves the centre line');
+  assert.equal(rightTap.x2, 631, 'it stops one arrow short of the left edge');
+  assert.equal(into('cable').tip.x, left.x + left.width, 'the arrow lands on the inner edge');
+  assert.equal(into('cable').dir, 'left', 'the arrow points into the box');
+  assert.equal(into('link').tip.x, right.x, 'the arrow lands on the inner edge');
+  assert.equal(into('link').dir, 'right', 'the arrow points into the box');
+});
+
+test('a device page with four connections fills two rows of two boxes', () => {
+  const out = layoutLevel({ kind: 'device', nodes: HUB_PAGE, wires: HUB_PAGE_WIRES },
+    { width: 1240 });
+  const mid = 620;
+  const rows = [...new Set(out.boxes.map((box) => box.y))];
+
+  assert.equal(out.boxes.length, 4);
+  assert.equal(rows.length, 2, 'the boxes take two rows');
+  for (const y of rows) {
+    const row = out.boxes.filter((box) => box.y === y);
+    assert.equal(row.length, 2, 'two boxes share each row');
+    assert.ok(row[0].x < mid && row[1].x > mid, 'one box each side of the centre');
+    assert.equal(row[0].width, row[1].width, 'the two columns hold one width');
+  }
+});
+
+test('a device page with one connection keeps the centre drop and the down arrow', () => {
+  const out = layoutLevel({ kind: 'device', nodes: MOUSE_PAGE, wires: [MOUSE_PAGE_WIRES[0]] },
+    { width: 1240 });
+  const [box] = out.boxes;
+  const tap = out.parts.find((part) => part.part === 'tap');
+  const port = out.parts.find((part) => part.part === 'port');
+  const arrow = out.arrows.find((one) => one.part === 'arrow-in');
+
+  assert.equal(out.tiles[0].width, 1240 - 2 * LAYOUT.pageInset, 'the tile still spans the figure');
+  assert.equal(box.x + box.width / 2, 620, 'the lone box stays centred under the figure');
+  assert.equal(tap, undefined, 'a lone box takes no side tap');
+  assert.equal(arrow.dir, 'down', 'the entry points down');
+  assert.equal(arrow.tip.x, box.x + box.width / 2, 'it lands on the box centre');
+  assert.equal(port.x1, arrow.tip.x, 'the port line runs down the same column');
+  assert.equal(port.y2, box.y, 'the port line reaches the box top');
+});
+
 const CROSSING = [
   node('um890-pro', 'UM890 Pro', 3, 3),
   node('keyboard', 'Keyboard', 1),
@@ -301,6 +397,50 @@ const SPLIT_WIRES = [
   wire('w-left', 'Cable left', 'Cable', 'hub', 'far-a', 'Hub', 'Far A', 10, 30),
   wire('w-right', 'Cable right', 'Cable', 'hub', 'far-b', 'Hub', 'Far B', 30, 10),
 ];
+
+// One column that stacks two boxes, with one arrival that takes a channel on
+// the left margin of the column. The right side of the column crosses no purple
+// line, and the left side crosses three, so the right side wins.
+const STACK_RIGHT = [node('alpha', 'Alpha', 5), node('beta', 'Beta', 1)];
+const STACK_WIRES = [
+  wire('w-a', 'Cable A', 'Cable', 'alpha', 'far', 'Alpha', 'Far', 10, 20),
+  wire('w-b', 'Cable B', 'Cable', 'alpha', 'far2', 'Alpha', 'Far 2', 10, 20),
+  wire('w-back', 'Back cable', 'Cable', 'beta', 'alpha', 'Beta', 'Alpha', 10, 10),
+];
+// The same level with the columns the other way round. The arrival now takes a
+// channel on the right margin, so the left side crosses nothing.
+const STACK_LEFT = [STACK_RIGHT[1], STACK_RIGHT[0]];
+
+test('a stacked column runs its port line on the right when that crosses less', () => {
+  const out = layoutLevel(level(STACK_RIGHT, STACK_WIRES), { width: 300 });
+  const box = out.boxes.find((one) => one.id === 'w-a');
+  const port = out.parts.find((part) => part.part === 'port' && part.wire === 'w-a');
+  const tap = out.parts.find((part) => part.part === 'tap' && part.wire === 'w-a');
+  const arrow = out.arrows.find((one) => one.part === 'arrow-in' && one.wire === 'w-a');
+
+  assert.equal(port.x1, 168, 'the port line runs down the right margin of its column');
+  assert.equal(port.x1, box.x + box.width + 26, 'it keeps the bus gap off the box edge');
+  assert.equal(tap.x1, port.x1, 'the tap leaves the port line');
+  assert.equal(tap.x2, box.x + box.width + LAYOUT.arrowIn, 'it stops one arrow short');
+  assert.equal(arrow.tip.x, box.x + box.width, 'the arrow lands on the right edge');
+  assert.equal(arrow.dir, 'left', 'the arrow points into the box');
+});
+
+test('a stacked column keeps its port line on the left when the right crosses more', () => {
+  const out = layoutLevel(level(STACK_LEFT, STACK_WIRES), { width: 300 });
+  const tile = out.tiles.find((one) => one.id === 'alpha');
+  const box = out.boxes.find((one) => one.id === 'w-a');
+  const port = out.parts.find((part) => part.part === 'port' && part.wire === 'w-a');
+  const tap = out.parts.find((part) => part.part === 'tap' && part.wire === 'w-a');
+  const arrow = out.arrows.find((one) => one.part === 'arrow-in' && one.wire === 'w-a');
+
+  assert.equal(port.x1, 178, 'the port line stays on the left margin of its column');
+  assert.equal(port.x1, tile.x + LAYOUT.bus);
+  assert.equal(tap.x1, port.x1, 'the tap leaves the port line');
+  assert.equal(tap.x2, box.x - LAYOUT.arrowIn, 'it stops one arrow short');
+  assert.equal(arrow.tip.x, box.x, 'the arrow lands on the left edge');
+  assert.equal(arrow.dir, 'right', 'the arrow points into the box');
+});
 
 // Every horizontal segment this connection draws.
 const horizontals = (out, id) => out.parts.filter(

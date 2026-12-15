@@ -49,7 +49,9 @@ function readLevel(level, list, names) {
     fromGroup: groupOrder(item.dataset.wireFromGroup),
     toGroup: groupOrder(item.dataset.wireToGroup),
   }));
-  return { nodes, wires };
+  // The module needs the level kind. A device level fills the width, so it gets
+  // two columns of boxes. The kind is on the section, not in the rows.
+  return { kind: level.dataset.levelKind, nodes, wires };
 }
 
 // The module's answer, written on the elements that are already in the page.

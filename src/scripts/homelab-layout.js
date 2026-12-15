@@ -239,6 +239,40 @@ function countCrossings(segments) {
   return total;
 }
 
+// How many times a green entry line crosses a purple run. Only a crossing in
+// the interior of both is a crossing, so two lines that meet at an end are not
+// one. The entry side of a column is chosen with this count.
+function countEntryCrossings(entries, wires) {
+  let total = 0;
+  for (const entry of entries) {
+    const down = entry.x1 === entry.x2 && entry.y1 !== entry.y2;
+    const across = entry.y1 === entry.y2 && entry.x1 !== entry.x2;
+    if (!down && !across) continue;
+    for (const wire of wires) {
+      const other = wire.x1 === wire.x2 && wire.y1 !== wire.y2
+        ? 'down'
+        : (wire.y1 === wire.y2 && wire.x1 !== wire.x2 ? 'across' : 'none');
+      if (other === 'none' || other === (down ? 'down' : 'across')) continue;
+      const v = down ? entry : wire;
+      const h = down ? wire : entry;
+      const low = Math.min(v.y1, v.y2);
+      const high = Math.max(v.y1, v.y2);
+      const from = Math.min(h.x1, h.x2);
+      const to = Math.max(h.x1, h.x2);
+      if (v.x1 > from + 0.5 && v.x1 < to - 0.5 && h.y1 > low + 0.5 && h.y1 < high - 0.5) total += 1;
+    }
+  }
+  return total;
+}
+
+// The crossings a reader sees between the two halves of the drawing: one green
+// entry line across one purple run.
+function countGreenCrossings(segments) {
+  const entries = segments.filter((part) => part.part === 'port' || part.part === 'tap');
+  const wires = segments.filter((part) => part.part === 'wire');
+  return countEntryCrossings(entries, wires);
+}
+
 // Which way a column's wires travel on average. A wire that leaves to the left
 // pulls its column left, so runs that exit leftwards stand near the left of the
 // level and cross fewer columns on their way out. An off-level peer sits by its
@@ -317,7 +351,23 @@ export function layoutLevel(level, frame) {
   return best.out;
 }
 
+// A device level holds one tile that spans the figure. Its boxes go in two even
+// columns either side of one entry line down the middle, so a page of four or
+// six connections fills rows of two. Both orders leave two even columns, so the
+// order only decides which box sits where, and the drawing that crosses less
+// wins.
 function layoutOrdered(level, frame) {
+  if (level.kind !== 'device' || level.wires.length < 2) return layoutBuild(level, frame, null);
+  let best = null;
+  for (const place of ['fill', 'alternate']) {
+    const out = layoutBuild(level, frame, place);
+    const cross = countCrossings(out.segments) + countGreenCrossings(out.segments);
+    if (best === null || cross < best.cross) best = { out, cross };
+  }
+  return best.out;
+}
+
+function layoutBuild(level, frame, place) {
   const width = frame.width;
   const tileFloor = frame.tileFloor === undefined
     ? LAYOUT.top + LAYOUT.tileHeight
@@ -362,6 +412,16 @@ function layoutOrdered(level, frame) {
     });
   }
 
+  // The two columns of a device level. Fill order puts the first half of the
+  // connections in the left column, and alternate order puts them in turns.
+  const device = place !== null && jobs.length >= 2;
+  if (device) {
+    const first = Math.ceil(jobs.length / 2);
+    jobs.forEach((job, i) => {
+      job.left = place === 'alternate' ? i % 2 === 0 : i < first;
+    });
+  }
+
   const boxCount = new Map();
   const departLeft = new Map();
   const departRight = new Map();
@@ -394,7 +454,22 @@ function layoutOrdered(level, frame) {
     perOwner.set(job.owner, i + 1);
     let lo;
     let hi;
-    if (c.split) {
+    if (device) {
+      // Both columns hang from the centre gutter with one width, so the port
+      // line in the middle reaches an inner edge at the same gap on each side
+      // and two boxes in one lane share a top.
+      job.half = job.left ? 'l' : 'r';
+      const key = `${job.owner}\0${job.half}`;
+      perHalf.set(key, (perHalf.get(key) || 0) + 1);
+      job.lane = perHalf.get(key) - 1;
+      job.dy = 0;
+      job.chan = (job.half === 'l' ? c.channelsLeft : c.channelsRight)[job.lane];
+      const innerLeft = c.mid - LAYOUT.gutter / 2;
+      const innerRight = c.mid + LAYOUT.gutter / 2;
+      const even = Math.min(innerLeft - c.il, c.ir - innerRight);
+      lo = job.half === 'l' ? innerLeft - even : innerRight;
+      hi = job.half === 'l' ? innerLeft : innerRight + even;
+    } else if (c.split) {
       // The half follows the direction, never the position in the list. A box
       // that travelled left from the right half would cross its own column to
       // reach the near side.
@@ -424,7 +499,7 @@ function layoutOrdered(level, frame) {
     job.centre = c.lone;
     job.bus = job.centre
       ? roundPixel((lo + hi) / 2)
-      : (job.half === 'r' ? c.busMid : c.busLeft);
+      : (device || job.half === 'r' ? c.mid : c.busLeft);
   }
 
   // A box label reads the kind alone when its peer is a column on this level,
@@ -544,20 +619,41 @@ function layoutOrdered(level, frame) {
     lines: job.lines,
   }));
 
-  // Every drawn segment of the level before the verticals merge: the entry tap,
-  // the exit stub, jog, drop and run, the arrival riser when the peer is on the
-  // level, and the one port line per box.
+  // The green entry of a column at one bus x: one port line per box and the tap
+  // that reaches the edge facing the line. The tap stops one arrow short of the
+  // edge, so the head lands on it. A lone box takes its entry from above, so it
+  // draws no side tap and the port line carries the connection to the box top.
+  const entryLines = (column, bus) => {
+    const lines = [];
+    for (const job of column) {
+      const y = job.top + LAYOUT.tapLift;
+      if (job.centre) {
+        lines.push({
+          wire: job.id, part: 'port', x1: bus, y1: tileFloor, x2: bus, y2: job.top,
+        });
+        continue;
+      }
+      const right = bus > job.x1;
+      const tip = right ? job.x1 : job.x0;
+      const end = right ? tip + LAYOUT.arrowIn : tip - LAYOUT.arrowIn;
+      if (Math.abs(end - bus) > 0.5) {
+        lines.push({
+          wire: job.id, part: 'tap', x1: bus, y1: y, x2: end, y2: y,
+        });
+      }
+      lines.push({
+        wire: job.id, part: 'port', x1: bus, y1: tileFloor, x2: bus, y2: y,
+      });
+    }
+    return lines;
+  };
+
+  // Every purple segment of the level: the exit stub, the jog, the drop, the
+  // corridor run, and the arrival riser when the peer is on the level. None of
+  // it depends on the entry side.
   const drawn = [];
   for (const job of jobs) {
     const top = job.top;
-    const tapEnd = job.x0 - LAYOUT.arrowIn;
-    // A lone box takes its entry from above, so it draws no side tap. The port
-    // line itself carries the connection down to the box.
-    if (!job.centre && tapEnd - job.bus > 0.5) {
-      drawn.push({
-        wire: job.id, part: 'tap', x1: job.bus, y1: top + LAYOUT.tapLift, x2: tapEnd, y2: top + LAYOUT.tapLift,
-      });
-    }
     const ex = job.left ? job.x0 + LAYOUT.side : job.x1 - LAYOUT.side;
     drawn.push({ wire: job.id, part: 'wire', x1: ex, y1: top + boxHeight, x2: ex, y2: top + boxHeight + LAYOUT.stub });
     drawn.push({ wire: job.id, part: 'wire', x1: ex, y1: top + boxHeight + LAYOUT.stub, x2: job.chan, y2: top + boxHeight + LAYOUT.stub });
@@ -567,29 +663,44 @@ function layoutOrdered(level, frame) {
       drawn.push({ wire: job.id, part: 'wire', x1: job.target, y1: tileFloor + LAYOUT.arrowOut, x2: job.target, y2: job.runY });
     }
   }
+  // A column that stacks its boxes may run its port line down either side of
+  // its inner width. The left side is the one drawn today, so it holds every
+  // tie, and the side that crosses fewer runs wins.
+  const stacks = new Map();
   for (const job of jobs) {
-    drawn.push({
-      wire: job.id,
-      part: 'port',
-      x1: job.bus,
-      y1: tileFloor,
-      x2: job.bus,
-      y2: job.centre ? job.top : job.top + LAYOUT.tapLift,
-    });
+    if (job.centre || job.half !== 'full') continue;
+    if (!stacks.has(job.owner)) stacks.set(job.owner, []);
+    stacks.get(job.owner).push(job);
   }
+  for (const column of stacks.values()) {
+    const c = cols.get(column[0].owner);
+    let keep = c.busLeft;
+    let fewest = Infinity;
+    for (const bus of [c.busLeft, c.x + c.width - LAYOUT.bus]) {
+      const cross = countEntryCrossings(entryLines(column, bus), drawn);
+      if (cross < fewest) {
+        fewest = cross;
+        keep = bus;
+      }
+    }
+    for (const job of column) job.bus = keep;
+  }
+  for (const job of jobs) drawn.push(...entryLines([job], job.bus));
 
   // A box that sits alone in its column takes its entry straight down into the
-  // top centre. Every other box takes it at its left edge. An exit that leaves
-  // the level points at the nearer page edge, and one that arrives on the level
-  // points up into the peer's tile.
+  // top centre. Every other box takes it on the edge that faces its port line:
+  // the right edge when the line runs to the right of the box, and the left edge
+  // when it runs to the left. An exit that leaves the level points at the nearer
+  // page edge, and one that arrives on the level points up into the peer's tile.
   const arrows = [];
   for (const job of jobs) {
+    const right = job.bus > job.x1;
     arrows.push(job.centre
       ? {
         wire: job.id, part: 'arrow-in', tip: { x: job.bus, y: job.top }, dir: 'down', length: LAYOUT.arrowIn,
       }
       : {
-        wire: job.id, part: 'arrow-in', tip: { x: job.x0, y: job.top + LAYOUT.tapLift }, dir: 'right', length: LAYOUT.arrowIn,
+        wire: job.id, part: 'arrow-in', tip: { x: right ? job.x1 : job.x0, y: job.top + LAYOUT.tapLift }, dir: right ? 'left' : 'right', length: LAYOUT.arrowIn,
       });
     arrows.push(job.onPeer
       ? { wire: job.id, part: 'arrow-out', tip: { x: job.target, y: tileFloor }, dir: 'up', length: LAYOUT.arrowOut }
