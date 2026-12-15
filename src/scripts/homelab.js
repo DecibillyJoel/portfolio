@@ -30,7 +30,13 @@ const nodeOf = (item) => ({
 // The visible level's records, read from the markup. The tiles are the direct
 // children of the level's list.
 function readLevel(level, list, names) {
-  const nodes = [...list.children].filter((item) => item.dataset.nodeId).map(nodeOf);
+  // The layout writes the column order onto the list so the reading order follows
+  // the picture. The record order stays the input, so the geometry never depends
+  // on the order a previous pass happened to write.
+  const nodes = [...list.children]
+    .filter((item) => item.dataset.nodeId)
+    .sort((a, b) => Number(a.dataset.nodeOrder) - Number(b.dataset.nodeOrder))
+    .map(nodeOf);
   const wires = [...level.querySelectorAll('[data-wire-id]')].map((item) => ({
     id: item.dataset.wireId,
     name: nameOf(item),
@@ -64,6 +70,13 @@ function writeLayout(level, list, layout) {
     item.style.setProperty('--tile-y', px(tile.y));
     item.style.setProperty('--tile-w', px(tile.width));
     item.style.setProperty('--tile-h', px(tile.height));
+  }
+  // The module picks the column order, so the list follows the picture. Moving
+  // each tile to the end in layout order leaves the list in the order the reader
+  // sees, and the tab order then runs left to right as the eye does.
+  for (const tile of layout.tiles) {
+    const item = topLevel.get(tile.id);
+    if (item) list.append(item);
   }
 
   const rows = new Map(

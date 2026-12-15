@@ -401,6 +401,32 @@ test('both header marks use the small WebP mark and keep the PNG favicon', () =>
   }
 });
 
+// The size of a WebP image, read from whichever of the three bitstreams the
+// exporter chose. A lossy file carries the size in an `VP8 ` frame header, a
+// lossless one in `VP8L`, and an extended one in `VP8X`.
+function webpSize(bytes) {
+  const chunk = bytes.subarray(12, 16).toString('ascii');
+  if (chunk === 'VP8X') {
+    // Two 24-bit little endian values, each stored one less than the real size.
+    return {
+      width: 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)),
+      height: 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)),
+    };
+  }
+  if (chunk === 'VP8L') {
+    // One signature byte, then 14 bits of width and 14 bits of height.
+    const bits = bytes.readUInt32LE(21);
+    return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >> 14) & 0x3fff) };
+  }
+  assert.equal(chunk, 'VP8 ', 'a WebP file carries a known chunk type');
+  // A lossy file starts with a key frame: three tag bytes, then the start code.
+  assert.deepEqual([...bytes.subarray(23, 26)], [0x9d, 0x01, 0x2a], 'the key frame start code');
+  return {
+    width: bytes.readUInt16LE(26) & 0x3fff,
+    height: bytes.readUInt16LE(28) & 0x3fff,
+  };
+}
+
 test('the two marks resolve to square, single-pixel-art images', () => {
   // The HTML can point at a file that is missing or the wrong shape. Read the
   // files themselves and measure them, so a bad export fails here rather than
@@ -414,11 +440,7 @@ test('the two marks resolve to square, single-pixel-art images', () => {
   // A WebP file starts with `RIFF`, four bytes of length, then `WEBP`.
   assert.equal(webp.subarray(0, 4).toString('ascii'), 'RIFF');
   assert.equal(webp.subarray(8, 12).toString('ascii'), 'WEBP');
-  // The canvas, in the `VP8X` chunk the exporter writes for a plain lossless
-  // image. The stored size is one less than the real one.
-  assert.equal(webp.subarray(12, 16).toString('ascii'), 'VP8X');
-  const width = 1 + (webp[24] | (webp[25] << 8) | (webp[26] << 16));
-  const height = 1 + (webp[27] | (webp[28] << 8) | (webp[29] << 16));
+  const { width, height } = webpSize(webp);
   // The file is twice the drawn size, so the mark stays sharp on a high
   // density screen. The stylesheet draws it at 4rem, which is 64 px.
   assert.equal(width, 128, 'the header mark is exported at 2x');

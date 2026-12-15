@@ -13,7 +13,7 @@ interface Props {
 const { node, href, label, group } = Astro.props;
 ---
 
-<li class="tile-item" data-node-id={node.id} data-node-weight={node.weight} data-node-group={group}>
+<li class="tile-item" data-node-id={node.id} data-node-order={node.order} data-node-weight={node.weight} data-node-group={group}>
   <a class="tile" href={href}>
     <span class="tile-name">{node.name}</span>
     <span class="tile-kind">{label}</span>

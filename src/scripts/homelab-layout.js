@@ -26,6 +26,10 @@ export const LAYOUT = Object.freeze({
   lineHeight: 16,
   padTop: 9,
   laneGap: 14,
+  // The drop from the tile floor to the top of the first box band. A lone box
+  // enters straight down through this gap, so it has to be tall enough to read
+  // as a line above the arrowhead rather than as a stub.
+  entryDrop: 22,
   runGap: 16,
   corridorGap: 14,
   tapLift: 12,
@@ -215,7 +219,105 @@ function mergeVerticals(parts) {
   return [...across, ...along];
 }
 
+// How many times one wire's line crosses another. Only the drawn wire lines
+// count, and only a crossing in the interior of both is a crossing, so two lines
+// that meet at an end are not one.
+function countCrossings(segments) {
+  const lines = segments.filter((part) => part.part === 'wire');
+  const down = lines.filter((part) => part.x1 === part.x2 && part.y1 !== part.y2);
+  const across = lines.filter((part) => part.y1 === part.y2 && part.x1 !== part.x2);
+  let total = 0;
+  for (const a of down) {
+    const low = Math.min(a.y1, a.y2);
+    const high = Math.max(a.y1, a.y2);
+    for (const b of across) {
+      const from = Math.min(b.x1, b.x2);
+      const to = Math.max(b.x1, b.x2);
+      if (a.x1 > from + 0.5 && a.x1 < to - 0.5 && b.y1 > low + 0.5 && b.y1 < high - 0.5) total += 1;
+    }
+  }
+  return total;
+}
+
+// Which way a column's wires travel on average. A wire that leaves to the left
+// pulls its column left, so runs that exit leftwards stand near the left of the
+// level and cross fewer columns on their way out. An off-level peer sits by its
+// group order, which does not move, so the score is stable enough to sort on.
+function travelScore(nodes, wires) {
+  const index = new Map(nodes.map((node, i) => [node.id, i]));
+  const score = new Map(nodes.map((node) => [node.id, 0]));
+  const seen = new Map(nodes.map((node) => [node.id, 0]));
+  for (const record of wires) {
+    const owner = index.has(record.from)
+      ? record.from
+      : (index.has(record.to) ? record.to : null);
+    if (owner === null) continue;
+    const peer = record.from === owner ? record.to : record.from;
+    let side;
+    if (index.has(peer)) {
+      side = index.get(peer) < index.get(owner) ? -1 : 1;
+    } else {
+      const peerGroup = record.from === owner ? record.toGroup : record.fromGroup;
+      const ownerGroup = record.from === owner ? record.fromGroup : record.toGroup;
+      side = peerGroup != null && ownerGroup != null ? (peerGroup < ownerGroup ? -1 : 1) : 0;
+    }
+    score.set(owner, score.get(owner) + side);
+    seen.set(owner, seen.get(owner) + 1);
+  }
+  return nodes.map((node) => ({
+    node,
+    value: seen.get(node.id) ? score.get(node.id) / seen.get(node.id) : 0,
+  }));
+}
+
+// The orders worth trying. The authored order is the record order, which the
+// owner chose, so it stays the default and only loses when another order really
+// crosses less.
+function candidateOrders(level) {
+  const nodes = level.nodes;
+  if (nodes.length < 2) return [nodes];
+  const scored = travelScore(nodes, level.wires);
+  const byTravel = [...scored].sort((a, b) => a.value - b.value).map((one) => one.node);
+  return [nodes, byTravel, [...byTravel].reverse()];
+}
+
+// Try one order and keep it only when it beats the best so far. Fewer crossings
+// wins, then the shorter figure, then the order already held.
+function better(best, nodes, level, frame) {
+  const out = layoutOrdered({ ...level, nodes }, frame);
+  const cross = countCrossings(out.segments);
+  if (best === null
+    || cross < best.cross
+    || (cross === best.cross && out.height < best.out.height)) {
+    return { nodes, out, cross };
+  }
+  return best;
+}
+
 export function layoutLevel(level, frame) {
+  let best = null;
+  for (const nodes of candidateOrders(level)) best = better(best, nodes, level, frame);
+
+  // A short local search. One swap of two neighbours is cheap, and the crossing
+  // count is the number the reader sees, so take every swap that lowers it and
+  // stop as soon as a whole round gains nothing.
+  for (let round = 0; round < 3; round += 1) {
+    let gained = false;
+    for (let i = 0; i < best.nodes.length - 1; i += 1) {
+      const swapped = [...best.nodes];
+      [swapped[i], swapped[i + 1]] = [swapped[i + 1], swapped[i]];
+      const next = better(best, swapped, level, frame);
+      if (next !== best) {
+        best = next;
+        gained = true;
+      }
+    }
+    if (!gained) break;
+  }
+  return best.out;
+}
+
+function layoutOrdered(level, frame) {
   const width = frame.width;
   const tileFloor = frame.tileFloor === undefined
     ? LAYOUT.top + LAYOUT.tileHeight
@@ -341,7 +443,7 @@ export function layoutLevel(level, frame) {
   const lines = jobs.length ? Math.max(...jobs.map((job) => job.lines.length)) : 1;
   const boxHeight = LAYOUT.padTop + LAYOUT.lineHeight * lines + LAYOUT.padTop - 3;
   const pitch = boxHeight + LAYOUT.laneGap;
-  const y0 = tileFloor + 10 + boxHeight / 2;
+  const y0 = tileFloor + LAYOUT.entryDrop + boxHeight / 2;
   // A box is drawn on whole pixels, so its top is set here and every line that
   // leaves it takes that same edge. The lane centre stays inside the module.
   for (const job of jobs) {
