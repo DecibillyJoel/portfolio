@@ -7,6 +7,7 @@ export default defineConfig({
   build: { inlineStylesheets: 'always' },
   // Astro inlines a component script only while it stays under this limit.
   // Vite defaults to 4096 bytes, and the router bundle sits just above it.
-  // The site serves no separate asset files, and this keeps it that way.
+  // Every style is inlined. The two client chunks the figure needs stay
+  // separate, because a lazy import cannot be inlined.
   vite: { build: { assetsInlineLimit: 8192 } },
 });

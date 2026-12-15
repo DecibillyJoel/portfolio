@@ -18,7 +18,7 @@ const device = z.object({
   model: z.string().optional(),
   // The markdown body reaches the page as plain text, so a product link needs
   // a field of its own.
-  link: z.string().url().optional(),
+  link: z.string().url().startsWith('https://').optional(),
   image: z.string().optional(), // image() arrives with the photos; a path keeps the schema stable
   specs: z.array(z.string()).default([]),
   weight: z.number().default(1),
