@@ -9,8 +9,9 @@ The card is 1200 by 630 pixels. It carries the avatar, the handle, the site
 address, and a two line tagline.
 
 `avatar.png` beside this script holds the 158 by 158 avatar tile. Replace that
-file when the avatar art changes. Its transparency is kept, so a transparent
-tile lets the card background show through the frame.
+file when the avatar art changes. Its transparency is kept, and the frame behind
+it is filled with `PORTRAIT_BG`, the same colour the header draws the portrait
+on, so a transparent tile reads the same on the card as in the header.
 
 ImageMagick draws the text, so the glyphs match the card that ships in the
 repo. Each run lands by its ink box, which keeps a run centred when a word
@@ -39,6 +40,10 @@ MAGICK = "magick"
 CARD = (1200, 630)
 BG = "#080b09"
 RULE = "#1f3a24"
+# The header draws the portrait on its own background colour, and the card does
+# the same, so the same transparent tile reads the same in both places. This is
+# the dark theme `--header` token from src/styles/global.css.
+PORTRAIT_BG = "#0d1a10"
 HANDLE_INK = "#b6f2b1"
 ADDRESS_INK = "#78e16b"
 TAGLINE_INK = "#84b289"
@@ -50,6 +55,7 @@ RULE_WIDTH = 4
 FRAME_BOX = (110, 108, 271, 269)
 FRAME_WIDTH = 2
 AVATAR_AT = (112, 110)
+AVATAR_SIZE = 158
 
 # The scratch canvas that holds one rendered run.
 RENDER_SIZE = (1600, 400)
@@ -136,9 +142,13 @@ def main() -> None:
     draw = ImageDraw.Draw(card)
     draw.rectangle(RULE_BOX, outline=RULE, width=RULE_WIDTH)
     draw.rectangle(FRAME_BOX, outline=RULE, width=FRAME_WIDTH)
-    # The avatar keeps its own transparency, so the card background shows through
-    # inside the frame rather than a tile of another colour. A tile that is fully
-    # opaque looks the same either way.
+    # The portrait keeps its own transparency. The frame is filled with the same
+    # background the header uses behind it, so a transparent tile reads the same
+    # in both places. A fully opaque tile looks the same either way.
+    draw.rectangle(
+        (AVATAR_AT[0], AVATAR_AT[1], AVATAR_AT[0] + AVATAR_SIZE - 1, AVATAR_AT[1] + AVATAR_SIZE - 1),
+        fill=PORTRAIT_BG,
+    )
     avatar = Image.open(AVATAR).convert("RGBA")
     card.paste(avatar, AVATAR_AT, avatar.getchannel("A"))
 
