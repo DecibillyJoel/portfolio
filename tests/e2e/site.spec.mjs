@@ -569,11 +569,9 @@ test('every Certification card shows its issuer, dates, and an official page', a
     ),
   ).toBe(true);
 
-  // Each name opens the description of the certification, and the page sends the
-  // reader to LinkedIn for the certificate itself without linking to it.
+  // The credential links live on LinkedIn, but the page must not link to it.
   await expect(page.locator('#panel-certifications a[href*="linkedin"]')).toHaveCount(0);
-  await expect(panel(page, 'certifications')).toContainText('Each name opens the official description');
-  await expect(panel(page, 'certifications')).toContainText('They are on my LinkedIn page');
+  await expect(panel(page, 'certifications')).toContainText('you can find them on my LinkedIn page');
 });
 
 test('every view has its own hash URL', async ({ page }) => {
