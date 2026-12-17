@@ -808,7 +808,7 @@ test('the wide block places a box and the figure from the module answer', () => 
 
   // The tile rule carries no child selector, so it is the one that sets the
   // column.
-  const tile = bodyOf(/^:global\(\[data-figure='positioned'\] li\[data-node-id\]\)$/, 'a rule places the tiles');
+  const tile = bodyOf(/^\[data-figure='positioned'\] li\[data-node-id\]$/, 'a rule places the tiles');
   assert.equal(tile.left, 'var(--tile-x)', 'a tile starts at its own x');
   assert.equal(tile.top, 'var(--tile-y)', 'a tile starts at its own y');
   assert.equal(tile.width, 'var(--tile-w)', 'a tile takes its own width');
@@ -1586,4 +1586,78 @@ test('the Portfolio project shows the site card under its link', () => {
     'the card sits under the project link',
   );
   assert.equal((html.match(/class="project-card"/g) || []).length, 1, 'only the site project shows the card');
+});
+
+// The browser and the link previews read a small set of declarations outside
+// the social card. Each one names a fact the page already holds, so a copy
+// cannot drift from the source.
+test('the head declares the locale, the X account and the toolbar colour', () => {
+  const html = readIndex();
+  const meta = metaMap(html);
+  const tokens = readFileSync(join(SRC, 'styles', 'global.css'), 'utf8');
+  const bg = tokens.match(/--bg:\s*(#[0-9a-fA-F]{3,8})/)?.[1];
+
+  assert.ok(bg, 'global.css declares the page colour');
+  assert.equal(meta['og:locale'], site.locale, 'the locale comes from site.js');
+  assert.equal(meta['og:locale'], 'en_US');
+  assert.equal(meta['twitter:site'], links.find((link) => link.id === 'x').value);
+
+  assert.equal(meta['theme-color'], bg, 'the toolbar colour is the page colour token');
+  assert.equal((html.match(/<meta name="theme-color"/g) || []).length, 1, 'one toolbar colour tag');
+  assert.ok(
+    html.indexOf('name="theme-color"') < html.indexOf('theme-pref'),
+    'the tag exists before ThemeScript looks for it',
+  );
+  assert.equal(
+    metaMap(readDist('404.html'))['theme-color'],
+    bg,
+    'the 404 document carries the toolbar colour too',
+  );
+});
+
+test('the head names every icon, and each file is the size it claims', () => {
+  for (const doc of ['index.html', '404.html']) {
+    const html = readDist(doc);
+    assert.match(html, /<link rel="icon" type="image\/png" sizes="32x32" href="\/favicon-32x32\.png">/);
+    assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg">/);
+    assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\/apple-touch-icon\.png">/);
+    assert.match(html, /<link rel="manifest" href="\/site\.webmanifest">/);
+  }
+
+  const sizes = { 'favicon-32x32.png': 32, 'apple-touch-icon.png': 180, 'icon-192.png': 192, 'icon-512.png': 512 };
+  for (const [name, size] of Object.entries(sizes)) {
+    const png = readFileSync(join(DIST, name));
+    assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], `${name} is a png`);
+    assert.equal(png.readUInt32BE(16), size, `${name} is ${size} px wide`);
+    assert.equal(png.readUInt32BE(20), size, `${name} is ${size} px tall`);
+  }
+
+  // The SVG wraps the same 64 px PNG the small favicon uses, so a browser
+  // without SVG support and one with it show the same mark.
+  const svg = readFileSync(join(DIST, 'favicon.svg'), 'utf8');
+  assert.match(svg, /^<svg [^>]*viewBox="0 0 64 64"/);
+  assert.match(svg, /<image [^>]*href="data:image\/png;base64,/);
+});
+
+test('the web app manifest names the site and its icons exist', () => {
+  const manifest = JSON.parse(readFileSync(join(DIST, 'site.webmanifest'), 'utf8'));
+
+  assert.equal(manifest.name, site.title);
+  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.theme_color, '#080b09');
+  assert.equal(manifest.background_color, '#080b09');
+
+  assert.ok(manifest.icons.length >= 2, 'the manifest declares its icons');
+  for (const icon of manifest.icons) {
+    assert.ok(existsSync(join(DIST, icon.src.replace(/^\//, ''))), `${icon.src} ships with the site`);
+    assert.equal(icon.type, 'image/png');
+  }
+});
+
+// The page carries the whole Homelab tree in one document. A report flags a
+// document over 200 KB, so a growth spurt should fail here first.
+test('the landing document stays under 200 KB', () => {
+  const bytes = readFileSync(join(DIST, 'index.html')).length;
+  assert.ok(bytes < 200 * 1024, `index.html is ${bytes} bytes`);
 });

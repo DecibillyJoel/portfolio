@@ -187,7 +187,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
   initHomelabView();
 </script>
 
-<style>
+<style is:global>
   .homelab {
     display: flex;
     flex-direction: column;
@@ -242,7 +242,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
     list-style: none;
   }
 
-  :global(.tile) {
+  .tile {
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -261,11 +261,11 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
     overflow-wrap: anywhere;
   }
 
-  :global(.tile-name) {
+  .tile-name {
     font-size: 1rem;
   }
 
-  :global(.tile-kind) {
+  .tile-kind {
     color: var(--muted);
     font-size: 0.875rem;
   }
@@ -426,7 +426,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
        inset, a 16 px line and no gap. A tile that takes those numbers fits its
        own box, so no name leaves the border. The plain-tile metrics are the
        module's, and the module constants stay as the spec pins them. */
-    :global([data-figure='positioned'] li[data-node-id] > .tile) {
+    [data-figure='positioned'] li[data-node-id] > .tile {
       padding: 0.4375rem;
       line-height: 1rem;
       gap: 0;
@@ -468,7 +468,7 @@ const linkHost = (link) => new URL(link).host.replace(/^www\./, '');
       gap: 0;
     }
 
-    :global([data-figure='positioned'] li[data-node-id]) {
+    [data-figure='positioned'] li[data-node-id] {
       position: absolute;
       left: var(--tile-x);
       top: var(--tile-y);

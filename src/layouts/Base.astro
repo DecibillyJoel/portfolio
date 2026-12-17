@@ -4,9 +4,11 @@ import BreadcrumbScript from '../components/BreadcrumbScript.astro';
 import Header from '../components/Header.astro';
 import Router from '../components/Router.astro';
 import ThemeScript from '../components/ThemeScript.astro';
+import { links } from '../data/links.js';
 import { site } from '../data/site.js';
 import { buildStructuredData } from '../data/structured-data.js';
 import '../styles/global.css';
+import tokenCss from '../styles/global.css?raw';
 
 const {
   title = site.title,
@@ -24,14 +26,28 @@ const {
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const ogImage = new URL(site.image, Astro.site).href;
 const structuredData = buildStructuredData(Astro.site.origin);
+
+// The toolbar colour is the page colour token. Read the value from the
+// stylesheet, so the token layer stays the only file that names a colour.
+// ThemeScript replaces the value when the resolved theme differs from it.
+const themeColor = tokenCss.match(/--bg:\s*(#[0-9a-fA-F]{3,8})/)?.[1];
+if (!themeColor) throw new Error('global.css does not declare the --bg token');
+
+// The X account that owns the site. The links list holds the handle.
+const twitterSite = links.find((link) => link.id === 'x')?.value;
 ---
 <!doctype html>
 <html lang={site.lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <meta name="theme-color" content={themeColor} />
     <ThemeScript />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <title>{title}</title>
     <meta name="description" content={description} />
     {
@@ -40,6 +56,7 @@ const structuredData = buildStructuredData(Astro.site.origin);
           <link rel="canonical" href={canonical} />
           <meta property="og:type" content="profile" />
           <meta property="og:site_name" content={site.title} />
+          <meta property="og:locale" content={site.locale} />
           <meta property="og:title" content={title} />
           <meta property="og:description" content={description} />
           <meta property="og:url" content={canonical} />
@@ -49,6 +66,7 @@ const structuredData = buildStructuredData(Astro.site.origin);
           <meta property="og:image:height" content={String(site.imageHeight)} />
           <meta property="og:image:alt" content={site.imageAlt} />
           <meta name="twitter:card" content="summary_large_image" />
+          {twitterSite && <meta name="twitter:site" content={twitterSite} />}
           <meta name="twitter:title" content={title} />
           <meta name="twitter:description" content={description} />
           <meta name="twitter:image" content={ogImage} />

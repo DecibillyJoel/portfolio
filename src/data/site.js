@@ -1,6 +1,8 @@
 export const site = {
   title: '@JoeOfSomeTrades',
   lang: 'en',
+  // The Open Graph locale names a language and a region.
+  locale: 'en_US',
   description:
     'Portfolio for @JoeOfSomeTrades. An enthusiast of all things IT, music, audio, and game design and development.',
   image: '/og.png',
