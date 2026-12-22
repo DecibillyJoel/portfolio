@@ -26,6 +26,16 @@ function collect(dir) {
   });
 }
 
+function stripTags(html) {
+  let out = html;
+  for (;;) {
+    const next = out.replace(/<[^>]*>/g, '');
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
 // Astro bundles component <script> into separate files and may split CSS too.
 // readDist() concatenates every built file, so JS and CSS assertions work.
 export function readDist() {
@@ -40,7 +50,7 @@ export function readIndex() {
 // astro.config.mjs, and writes it to dist/_astro when it grows past it. The
 // page holds both kinds now, so read both.
 export function readScripts() {
-  const inline = (readIndex().match(/<script[^>]*>[\s\S]*?<\/script>/g) || []).join('\n');
+  const inline = (readIndex().match(/<script[^>]*>[\s\S]*?<\/script[^>]*>/gi) || []).join('\n');
   const dir = join(DIST, '_astro');
   if (existsSync(dir)) return [inline, collect(dir).join('\n')].join('\n');
   return inline;
@@ -62,7 +72,7 @@ test('the tab bar carries both tabs and the brand row carries About Me', () => {
   const html = readIndex();
   // The selected tab carries a decorative prompt, so drop the markup first.
   const labels = [...html.matchAll(/data-tab-target="([a-z-]+)"[^>]*>([\s\S]*?)<\/(?:a|button)>/g)]
-    .map((m) => [m[1], m[2].replace(/<span[\s\S]*?<\/span>/g, '').replace(/<[^>]+>/g, '').trim()]);
+    .map((m) => [m[1], stripTags(m[2].replace(/<span[\s\S]*?<\/span>/gi, '')).trim()]);
   assert.deepEqual(labels, [
     ['projects', 'Projects'],
     ['certifications', 'Certifications'],
@@ -298,7 +308,7 @@ test('robots.txt and llms.txt ship with the site', () => {
 test('sitemap.xml ships and robots.txt points at it', () => {
   const sitemap = readFileSync(join(DIST, 'sitemap.xml'), 'utf8');
   assert.match(sitemap, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
-  const origin = ORIGIN.replace(/\./g, '\\.');
+  const origin = ORIGIN.replace(/\\/g, '\\\\').replace(/\./g, '\\.');
   assert.match(sitemap, new RegExp(`<loc>${origin}/</loc>`));
 
   const robots = readFileSync(join(DIST, 'robots.txt'), 'utf8');
@@ -656,7 +666,12 @@ test('every homelab level declares its addresses and one trail owner each', () =
   const sections = homelabLevelSections(html);
   for (const { tag } of sections) assert.match(tag, /data-level-hashes="[^"]+"/);
   // The inlined scripts name this attribute too, so the owner scan reads the markup only.
-  const markup = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  let markup = html;
+  for (;;) {
+    const next = markup.replace(/<script[^>]*>[\s\S]*?<\/script[^>]*>/gi, '');
+    if (next === markup) break;
+    markup = next;
+  }
   const owners = [...markup.matchAll(/data-trail-for="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/));
   assert.equal(owners.length, new Set(owners).size, 'one owner per address');
   assert.match(html, /data-level-hashes="homelab"/);
